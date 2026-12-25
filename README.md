@@ -170,6 +170,14 @@ Score the chat on the saved prompts with `python -m tests.ai_eval.run`, and see 
 
 With Docker and PostgreSQL: put `DB_PASSWORD` and `BUILDRIGHT_SECRET` in a `.env` file here, then `docker compose up --build`.
 
+### As a website
+BuildRight runs on Vercel's free plan: import this repository there with `backend` as the root directory, then connect a Neon database under Storage and
+deploy again. The settings are in `backend/vercel.json`. Any other host with Python and PostgreSQL works too: set `BUILDRIGHT_DB` to the address of the
+database, and `BUILDRIGHT_SECRET` to a long random text if you want your own key for logins.
+
+Ten wrong passwords for an email stop its logins for 15 minutes, an account keeps up to 30 houses, and anyone can delete their own account with everything
+in it. There is no "forgot password" yet, because that needs a service that sends emails.
+
 ### Branches and releases
 - `main` always works: the tests run on every push and pull request. `develop` is for new work, which goes to `main` with a pull request.
 - A tag such as `v1.1` builds `BuildRight.exe` on GitHub, starts it there as a test, and adds it to the [releases](https://github.com/sanjiri2318/BuildRight/releases).

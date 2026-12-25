@@ -20,7 +20,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="BuildRight", version="1.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings().cors, allow_methods=["*"], allow_headers=["*"])
+if settings().cors:
+    app.add_middleware(CORSMiddleware, allow_origins=settings().cors, allow_methods=["*"], allow_headers=["*"])
 
 
 @app.exception_handler(OpError)
@@ -48,7 +49,9 @@ def web(path: str):
         return JSONResponse({"detail": "Not found"}, status_code=404)
     file = (STATIC / path).resolve()
     if path and file.is_relative_to(STATIC.resolve()) and file.is_file():
-        return FileResponse(file)
+        if path.startswith("assets/"):       # their names change with their contents, so browsers and hosts may keep them
+            return FileResponse(file, headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
+        return FileResponse(file, headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"})
     if (STATIC / "index.html").is_file():
         return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
     return JSONResponse({"detail": "The web app is not built yet. See the README."}, status_code=404)

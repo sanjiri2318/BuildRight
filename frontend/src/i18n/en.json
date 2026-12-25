@@ -2,6 +2,8 @@
   "tagline": "See what you may build on your plot, then plan the house by talking.",
   "login": "Log in", "signup": "Create account", "email": "Email", "password": "Password", "passwordHint": "At least 8 characters",
   "toSignup": "New here? Create an account", "toLogin": "Already have an account? Log in", "logout": "Log out",
+  "privacy": "BuildRight keeps your email, your password in scrambled form, your houses and your chat, only to show them to you again. Drawings you upload are read in your browser and are not kept. You can delete your account and all of it at any time.",
+  "leave": "Delete my account", "leaveSure": "This deletes your account and every house in it for good. Type your password to go on.",
   "projects": "My projects", "newProject": "New project", "noProjects": "No projects yet. Enter your plot to see what you may build on it.",
   "projectName": "Project name", "defaultName": "My house", "plotTitle": "Your plot", "eastWest": "East to west", "northSouth": "North to south",
   "roadSide": "Road side", "roadWidth": "Road width", "north": "North", "south": "South", "east": "East", "west": "West", "feet": "feet", "metres": "metres",

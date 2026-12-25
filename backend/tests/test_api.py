@@ -122,3 +122,51 @@ def test_the_list_counts_the_same_problems_as_the_project(user):
         db.commit()
     inside = [c for c in user.get(f"/api/v1/projects/{pid}").json()["checks"] if c["status"] in ("FAIL", "WARN")]
     assert inside and user.get("/api/v1/projects").json()[0]["problems"] == len(inside)
+
+
+def test_password_guessing_is_slowed_down(user):
+    who = {"email": "a@example.com", "password": "wrong one"}
+    assert [user.post(f"{API}/auth/login", json=who).status_code for _ in range(11)] == [401] * 10 + [429]
+    assert user.post(f"{API}/auth/login", json={**who, "email": "other@example.com"}).status_code == 401
+
+
+def test_deleting_an_account_removes_its_houses(user, pid):
+    from app.models.db import Message, PlanRow, Project, SessionLocal
+    chat(user, pid, "1BHK")
+    assert user.post(f"{API}/auth/delete-account", json={"password": "wrong one"}).status_code == 403
+    assert user.post(f"{API}/auth/delete-account", json={"password": "long enough"}).status_code == 204
+    assert user.get(f"{API}/projects").status_code == 401
+    with SessionLocal() as db:
+        assert not any(db.query(t).count() for t in (Project, PlanRow, Message))
+
+
+def test_an_account_has_a_limit_of_houses(user, pid, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings(), "max_projects", 2)
+    assert user.post(f"{API}/projects/{pid}/duplicate").status_code == 201
+    assert user.post(f"{API}/projects/{pid}/duplicate").status_code == 409
+    assert user.post(f"{API}/projects", json={"name": "One more", "plot": PLOT}).status_code == 409
+
+
+def test_a_hosted_database_address_works(monkeypatch):
+    from app.config import settings
+    monkeypatch.setenv("BUILDRIGHT_DB", "postgres://u:p@host/db")
+    assert settings.__wrapped__().db == "postgresql+psycopg2://u:p@host/db"
+
+
+def test_a_website_needs_only_the_database_address(monkeypatch):
+    from app.config import settings
+    for name in ("BUILDRIGHT_DB", "BUILDRIGHT_SECRET"):
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db?sslmode=require")
+    s = settings.__wrapped__()
+    assert s.db == "postgresql+psycopg2://u:p@host/db?sslmode=require" and len(s.secret) == 64
+
+
+def test_every_file_of_the_web_app_fits_a_website_host(client):
+    """Vercel sends at most 4.5 MB in one answer."""
+    from app.main import STATIC
+    for f in (x for x in STATIC.rglob("*") if x.is_file()):
+        r = client.get("/" + f.relative_to(STATIC).as_posix())
+        assert r.status_code == 200 and len(r.content) == f.stat().st_size < 4_400_000
+        assert ("immutable" in r.headers["cache-control"]) == ("assets" in f.parts)

@@ -1,9 +1,10 @@
 from typing import Literal
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from ..auth.jwt import current_user
+from ..config import settings
 from ..geometry.plot import zone_mm
 from ..models.db import Message, OperationRow, PlanRow, Project, User, get_db
 from ..ops import engine
@@ -29,6 +30,12 @@ def _messages(p: Project) -> list[dict]:
     return [{"id": m.id, "role": m.role, "text": m.text} for m in p.messages[-100:]]
 
 
+def _room_for_one_more(db: Session, user: User) -> None:
+    most = settings().max_projects
+    if db.scalar(select(func.count()).select_from(Project).where(Project.user_id == user.id)) >= most:
+        raise HTTPException(409, f"An account can keep {most} houses. Delete one you no longer need first.")
+
+
 @router.get("")
 def list_projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
     out = []
@@ -42,6 +49,7 @@ def list_projects(user: User = Depends(current_user), db: Session = Depends(get_
 
 @router.post("", status_code=201)
 def create(body: NewProject, lang: Lang = "en", user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _room_for_one_more(db, user)
     plan = Plan(plot=Plot(width_m=10, depth_m=10, road_sides=["N"], road_width_m=9))
     engine.set_plot(plan, body.plot)
     zone_mm(plan.plot)                       # refuses a plot that leaves nothing to build on
@@ -70,6 +78,7 @@ def rename(pid: str, body: Rename, user: User = Depends(current_user), db: Sessi
 @router.post("/{pid}/duplicate", status_code=201)
 def duplicate(pid: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = store.get_project(db, user, pid)
+    _room_for_one_more(db, user)
     q = Project(user_id=user.id, name=(p.name[:73] + " (copy)"), rule_set=p.rule_set, version=p.version)
     db.add(q)
     db.flush()
