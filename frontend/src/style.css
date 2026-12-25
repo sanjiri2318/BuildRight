@@ -50,6 +50,9 @@ input, select { min-height: 42px; padding: 8px 10px; border: 1px solid #93a3a4; 
 .page .login { max-width: 460px; padding-top: 9vh; }
 .login form { display: grid; gap: 16px; margin-top: 28px; }
 .login .link { justify-self: start; }
+.privacy { margin-top: 28px; }
+.leave { margin-top: 48px; max-width: 460px; }
+form.leave { display: grid; gap: 12px; }
 .title { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .sheet { margin-top: 22px; padding: 22px; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; }
 .sheet h2 { font-size: 18px; margin-bottom: 14px; }

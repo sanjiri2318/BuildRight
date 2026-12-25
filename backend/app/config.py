@@ -13,12 +13,17 @@ class Settings(BaseSettings):
     db: str = f"sqlite:///{(BASE / 'data' / 'buildright.db').as_posix()}"
     secret: str = ""                          # signs logins; created on first run when empty
     token_days: int = 7
+    max_projects: int = 30                    # houses in one account
+    signups_per_hour: int = 60               # on the whole site
     cors: list[str] = ["http://localhost:5173"]
 
 
 @lru_cache
 def settings() -> Settings:
     s = Settings()
+    for start in ("postgres://", "postgresql://"):         # hosts give the address without naming the driver
+        if s.db.startswith(start):
+            s.db = "postgresql+psycopg2://" + s.db.removeprefix(start)
     if not s.secret:
         path = BASE / "data" / "secret.key"
         path.parent.mkdir(exist_ok=True)

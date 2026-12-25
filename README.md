@@ -170,6 +170,11 @@ Score the chat on the saved prompts with `python -m tests.ai_eval.run`, and see 
 
 With Docker and PostgreSQL: put `DB_PASSWORD` and `BUILDRIGHT_SECRET` in a `.env` file here, then `docker compose up --build`.
 
+### As a website
+`render.yaml` sets up BuildRight on Render, with a PostgreSQL database from any host. Set `BUILDRIGHT_DB` to the address of the database and
+`BUILDRIGHT_SECRET` to a long random text. Ten wrong passwords for an email stop its logins for 15 minutes, an account keeps up to 30 houses, and
+anyone can delete their own account with everything in it. There is no "forgot password" yet, because that needs a service that sends emails.
+
 ### Branches and releases
 - `main` always works: the tests run on every push and pull request. `develop` is for new work, which goes to `main` with a pull request.
 - A tag such as `v1.1` builds `BuildRight.exe` on GitHub, starts it there as a test, and adds it to the [releases](https://github.com/sanjiri2318/BuildRight/releases).

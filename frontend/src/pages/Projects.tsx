@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api, session } from "../api/client";
 import type { PlotInput, ProjectRow } from "../api/types";
 import { Disclaimer, Header } from "../components/Header";
 import { PlotForm } from "../components/PlotForm";
@@ -17,6 +17,13 @@ export default function Projects() {
   useEffect(() => { load(); }, [load]);
   const act = async (job: () => Promise<unknown>) => { setBusy(true); try { await job(); setEdit(null); await load(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const create = (name: string, plot: PlotInput) => act(async () => { const v = await api.create(name, plot, lang); go({ name: "editor", id: v.project_id }); });
+  const [leaving, setLeaving] = useState(false);
+  const leave = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const password = String(new FormData(e.currentTarget).get("password"));
+    setBusy(true);
+    try { await api.leave(password); session.set(""); useStore.setState({ view: null }); go({ name: "login" }); } catch (x) { fail(x); } finally { setBusy(false); }
+  };
   const first = rows?.length === 0;
   return (
     <div className="page"><Header />
@@ -45,6 +52,12 @@ export default function Projects() {
             </li>
           ))}
         </ul>}
+        {rows && (leaving ? (
+          <form className="leave" onSubmit={leave}>
+            <label className="field"><span>{t("leaveSure")}</span><input autoFocus name="password" type="password" required autoComplete="current-password" aria-label={t("password")} /></label>
+            <div className="row"><button className="danger" disabled={busy}>{t("leave")}</button><button type="button" className="quiet" onClick={() => setLeaving(false)}>{t("cancel")}</button></div>
+          </form>
+        ) : <button className="link leave" onClick={() => setLeaving(true)}>{t("leave")}</button>)}
       </main><Disclaimer />
     </div>
   );

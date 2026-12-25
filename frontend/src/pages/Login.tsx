@@ -29,6 +29,7 @@ export default function Login() {
           <button className="primary" disabled={busy}>{t(isNew ? "signup" : "login")}</button>
           <button type="button" className="link" onClick={() => { setNew(!isNew); clearError(); }}>{t(isNew ? "toLogin" : "toSignup")}</button>
         </form>
+        <p className="note privacy">{t("privacy")}</p>
       </main><Disclaimer />
     </div>
   );

@@ -204,6 +204,14 @@ test("Tamil, and managing projects", async ({ page }) => {
   await rows.first().getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(rows).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.locator(".banner")).toContainText("not right");
+  await page.getByLabel("Password").fill("a long password");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.locator(".login")).toBeVisible();
 });
 
 test("speaking fills the message box", async ({ page }) => {

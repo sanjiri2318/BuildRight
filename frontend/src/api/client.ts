@@ -44,6 +44,7 @@ export const api = {
   signup: (email: string, password: string, language: Lang) => call<Account>("POST", "/auth/signup", { email, password, language }),
   login: (email: string, password: string) => call<Account>("POST", "/auth/login", { email, password }),
   language: (language: Lang) => call("PUT", "/auth/language", { language }),
+  leave: (password: string) => call("POST", "/auth/delete-account", { password }),
   projects: () => call<ProjectRow[]>("GET", "/projects"),
   create: (name: string, plot: PlotInput, lang: Lang) => call<Full>("POST", `/projects?lang=${lang}`, { name, plot }),
   open: (id: string, lang: Lang) => call<Full>("GET", `/projects/${id}?lang=${lang}`),
