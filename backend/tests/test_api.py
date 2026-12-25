@@ -152,3 +152,12 @@ def test_a_hosted_database_address_works(monkeypatch):
     from app.config import settings
     monkeypatch.setenv("BUILDRIGHT_DB", "postgres://u:p@host/db")
     assert settings.__wrapped__().db == "postgresql+psycopg2://u:p@host/db"
+
+
+def test_a_website_needs_only_the_database_address(monkeypatch):
+    from app.config import settings
+    for name in ("BUILDRIGHT_DB", "BUILDRIGHT_SECRET"):
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db?sslmode=require")
+    s = settings.__wrapped__()
+    assert s.db == "postgresql+psycopg2://u:p@host/db?sslmode=require" and len(s.secret) == 64

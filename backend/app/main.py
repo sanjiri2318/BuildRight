@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from .api import chat, export, projects, rules
 from .auth import routes as auth
 from .config import settings
@@ -39,6 +40,8 @@ def health():
 
 
 app.include_router(v1)
+for folder in ("assets", "letters"):
+    app.mount(f"/{folder}", StaticFiles(directory=STATIC / folder, check_dir=False))
 
 
 @app.get("/{path:path}", include_in_schema=False)

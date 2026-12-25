@@ -25,10 +25,8 @@ def op():
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient
-    from app.auth import attempts
     from app.main import app
     from app.models.db import Base, engine
-    attempts._seen.clear()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with TestClient(app) as c:

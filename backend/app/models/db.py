@@ -80,6 +80,14 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
+class Attempt(Base):
+    """A wrong password or a new account, kept for a day to slow down guessing."""
+    __tablename__ = "attempts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(80), index=True)
+    at: Mapped[datetime] = mapped_column(default=now)
+
+
 @event.listens_for(Engine, "connect")
 def _foreign_keys(conn, _):
     if type(conn).__module__.startswith("sqlite3"):
@@ -91,7 +99,7 @@ def _engine():
     if url.startswith("sqlite:///"):
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         return create_engine(url, connect_args={"check_same_thread": False})
-    return create_engine(url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300)
 
 
 engine = _engine()

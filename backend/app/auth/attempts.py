@@ -1,29 +1,23 @@
-"""Slows down password guessing and mass sign-ups. Kept in memory, so it counts for one server process."""
-import time
-from collections import defaultdict, deque
+"""Slows down password guessing and mass sign-ups. Kept in the database, so it also counts when a website runs several copies of the server."""
+from datetime import timedelta
 from fastapi import HTTPException
-
-_seen: dict[str, deque[float]] = defaultdict(deque)
-
-
-def _recent(key: str, minutes: int) -> deque[float]:
-    times, old = _seen[key], time.monotonic() - minutes * 60
-    while times and times[0] < old:
-        times.popleft()
-    return times
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+from ..models.db import Attempt, now
 
 
-def check(key: str, most: int, minutes: int) -> None:
-    if len(_recent(key, minutes)) >= most:
+def check(db: Session, key: str, most: int, minutes: int) -> None:
+    since = now() - timedelta(minutes=minutes)
+    if db.scalar(select(func.count()).select_from(Attempt).where(Attempt.key == key, Attempt.at > since)) >= most:
         raise HTTPException(429, "Too many tries. Please wait a few minutes and try again.")
-    if len(_seen) > 10_000:                  # forget names that have no recent tries
-        for k in [k for k in _seen if not _recent(k, minutes)]:
-            del _seen[k]
 
 
-def add(key: str) -> None:
-    _seen[key].append(time.monotonic())
+def add(db: Session, key: str) -> None:
+    db.execute(delete(Attempt).where(Attempt.at < now() - timedelta(days=1)))
+    db.add(Attempt(key=key))
+    db.commit()
 
 
-def clear(key: str) -> None:
-    _seen.pop(key, None)
+def clear(db: Session, key: str) -> None:
+    db.execute(delete(Attempt).where(Attempt.key == key))
+    db.commit()
