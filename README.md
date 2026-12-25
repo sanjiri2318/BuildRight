@@ -181,7 +181,7 @@ Ten wrong passwords for an email stop its logins for 15 minutes, an account keep
 in it. There is no "forgot password" yet, because that needs a service that sends emails.
 
 ### Branches and releases
-- `main` always works: the tests run on every push and pull request. `develop` is for new work, which goes to `main` with a pull request.
+- `main` always works and is what the website shows: the tests run on every push and pull request. `develop` is for new work, which goes to `main` with a pull request.
 - A tag such as `v1.1` builds `BuildRight.exe` on GitHub, starts it there as a test, and adds it to the [releases](https://github.com/sanjiri2318/BuildRight/releases).
 
 ## Limits
