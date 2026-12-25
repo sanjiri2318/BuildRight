@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 170
+[tool.ruff.lint]
+select = ["E", "F", "B", "UP"]
+ignore = ["B905", "B008", "E702"]
+[tool.ruff.lint.per-file-ignores]
+# size tables and word lists read better on one line
+"app/interior/*.py" = ["E501"]
+"app/ai/fittings.py" = ["E501"]
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+addopts = "-q"

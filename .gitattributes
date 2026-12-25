@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.gz binary
+# built from frontend/src by "npm run build"
+backend/app/static/assets/** -text linguist-generated

@@ -1,0 +1,23 @@
+# Set DB_PASSWORD and BUILDRIGHT_SECRET in a .env file beside this one first.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: buildright
+      POSTGRES_DB: buildright
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildright"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      BUILDRIGHT_DB: postgresql+psycopg2://buildright:${DB_PASSWORD}@db:5432/buildright
+      BUILDRIGHT_SECRET: ${BUILDRIGHT_SECRET:?set BUILDRIGHT_SECRET in .env}
+volumes:
+  db:

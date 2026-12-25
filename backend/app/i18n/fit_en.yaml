@@ -1,0 +1,123 @@
+# Names and sentences for furniture, wiring, pipes, quantities and the list for the engineer.
+kinds: {bed: Bed, bedside: Bedside table, wardrobe: Cupboard, study: Study table, dresser: Dressing table, tv: TV unit, sofa: Sofa, coffee: Coffee table, table: Dining table, shoes: Shoe rack,
+        counter: Kitchen counter, fridge: Fridge, washer: Washing machine, toilet: Toilet, shower: Shower, basin: Wash basin, altar: Pooja shelf, car: Car, sink: Kitchen sink, hob: Stove, wall_units: Cupboards above the counter}
+parts: {car: Type of car, car2: Second car, bed: Bed size, wardrobe: Cupboard doors, toilet: Toilet type, counter: Counter shape, cabinets: Kitchen cupboards, tv: TV unit, sofa: Sofa, table: Dining table, ceiling: Ceiling, switches: Switches,
+        lights: Lights, floor: Floor tiles, feature: Design of one wall, walltiles: Wall tiles, cladding: Strip by the front door, railing: Front railing, terrace: Terrace floor, drive: Path and car way,
+        outer: Outside walls, second: Second colour, trim: Edges and bands, inside: Inside walls, accent: One wall in a room}
+choices:
+  lights: {full: "Spot, strip and wall lights", simple: Tube lights only}
+  floor: {vitrified: Vitrified tile, marble: Marble, granite: Granite, wood: Wood-look plank, terracotta: Terracotta, athangudi: Athangudi pattern, checks: Black and white checks, stone: Kota stone, antiskid: Anti-skid tile, paver: Paver}
+  feature: {none: Same as the other walls, paint: Second colour, panels: Wooden panels, brick: Brick, stone: Stone, leaves: Leaf wallpaper, stripes: Striped wallpaper, geometry: Geometric pattern}
+  walltiles: {white: Plain white, marble: Marble, subway: Small brick shape, mosaic: Mosaic, athangudi: Athangudi pattern, slate: Dark slate}
+  cladding: {wood: Wood, brick: Brick, stone: Stone, tiles: Large tiles, ribs: Ribs in the second colour, none: Paint only}
+  railing: {glass: Glass, steel: Steel rods, jali: Patterned blocks (jali), wall: Plain wall}
+  terrace: {cool: White cooling tiles, terracotta: Terracotta tiles, athangudi: Athangudi pattern, stone: Stone}
+  drive: {paver: Paver blocks, stone: Stone slabs, checks: Two-colour checks, concrete: Concrete}
+  bed: {single: Single, double: Double, queen: Queen, king: King}
+  wardrobe: {hinged: Hinged doors, sliding: Sliding doors, open: "Open, no doors"}
+  toilet: {western: Western, indian: Indian}
+  counter: {l: L shape, straight: One side, parallel: Two sides, u: U shape}
+  cabinets: {closed: With doors, open: Open shelves}
+  tv: {slab: Floating slab, cabinet: Standing cabinet, full: Full wall unit}
+  sofa: {two: 2 seats, three: 3 seats, l: L shape}
+  table: {four: 4 seats, six: 6 seats, eight: 8 seats}
+  ceiling: {plain: Plain slab, border: Border false ceiling, full: Full false ceiling}
+  car: {hatchback: Hatchback, sedan: Sedan, suv: SUV, muv: "MUV (7 seats)", 4x4: "Large 4x4", jeep: "Jeep (open top)"}
+  car2: {hatchback: Hatchback, sedan: Sedan, suv: SUV, muv: "MUV (7 seats)", 4x4: "Large 4x4", jeep: "Jeep (open top)"}
+  switches: {modular: Modular, smart: "Smart (Wi-Fi)", piano: Ordinary (piano type)}
+details: {car: "At least {n} mm free on each side", tv: "Fits a {n} inch TV", wardrobe_hinged: "{n} hinged doors", wardrobe_sliding: "{n} sliding doors", wardrobe_open: "Open shelves and rail", counter: "{n} m of counter, 850 mm high", bed: "Mattress {n} × 1980 mm"}
+points: {light: Ceiling or tube light, wall_light: Wall light, downlight: Spot light in the ceiling, cove: "LED strip in the ceiling, one run", porch: Lamp outside a door, fan: Ceiling fan, exhaust: Exhaust fan, bell: Doorbell, socket6: 6 A socket, socket16: 16 A socket, geyser: Geyser point, ac: AC point, tv: TV and internet point}
+uses: {bedside: bedside, tv: TV unit, sofa: beside the sofa, study: study table, dresser: dressing table, washer: washing machine, mixer: mixer, oven: oven or induction stove, counter: counter, purifier: water purifier,
+       chimney: chimney, fridge: fridge, altar: pooja, general: general, outdoor: car and pump, board: on the board, porch: outside the door}
+switches: {switch6: 6 A switch, two_way: 6 A two-way switch, regulator: fan regulator, socket6: 6 A socket, switch16: 16 A switch, switch20: 20 A switch, bell_push: bell push}
+boards: {main: Main board, bedside: Bedside board, panel: Distribution board}
+circuits: {light: "Lights, fans, board sockets", power: Power}
+marks: {stack: Pipe down from this floor, trap: Floor trap, chamber: Inspection chamber, last_chamber: Last chamber, riser: Water from the roof tank, tank: Water tank on the roof}
+notes:
+  smaller: "{room}: a {style} bed is drawn, because a queen bed does not leave enough space to walk."
+  left_out: "{room}: there is no good place for the {item}."
+  moved: "{room}: the {item} no longer fits where you put it, so it was moved."
+  other_style: "{room}: the {item} you chose does not fit after the last change, so a different one is drawn."
+  narrow: "{room}: the walking space is 500 mm in places. 600 mm is more comfortable."
+  car_tight: "{room}: a car this big leaves less than 500 mm to walk to a door. Choose a smaller car, or make the space bigger."
+  tight: "{room}: the {item} has less free space around it than IS 2064 advises."
+  under: "{room}: the drain passes another room, because there is no open ground on this side. Ask the plumber for a cleaning point."
+  no_way_out: "{room}: there is no open ground beside the house for the drain. A plumber has to plan this one."
+groups: {openings: Doors and windows, walls: Walls, finishes: "Floor, tiles and paint", fittings: Furniture and fittings, electrical: Electrical, plumbing: Plumbing}
+units: {nos: nos, m: m, m2: sq m, m3: cu m, litres: litres}
+quantities:
+  door: Door
+  window: Window
+  wall230: "Outer walls, 230 mm (pillars included)"
+  wall115: "Inner walls, 115 mm (pillars included)"
+  floor: Floor
+  feature: Designed walls
+  terrace: Terrace floor
+  outer_paint: "Outside walls, paint and front strip"
+  bath_tiles: "Bathroom walls up to 2100 mm"
+  counter_tiles: "Kitchen wall above the counter, 600 mm"
+  wall_paint: Inside wall paint
+  ceiling_paint: Ceiling area
+  false_ceiling: Full false ceiling
+  border_ceiling: "Border false ceiling, 600 mm wide"
+  switch6: "6 A switches"
+  two_way: "6 A two-way switches"
+  regulator: Fan regulators
+  switch20: "20 A switches for AC and geyser"
+  socket6: "6 A sockets"
+  switch6_socket: "6 A switches for sockets away from a board"
+  socket16: "16 A sockets, each with a switch"
+  boards: Switchboards
+  panels: Distribution boards
+  circuits: Circuits
+  wire: Copper wire
+  conduit: Wiring pipe (conduit)
+  pipe_indoor: Drain pipe indoors
+  pipe_drain: Drain pipe outside
+  pipe_cold: Cold water pipe
+  pipe_hot: Hot water pipe
+  pipe_riser: Water pipe from the roof tank
+  pipe_stack: Drain pipe down from upper floors
+  trap: Floor traps
+  chamber: Inspection chambers
+  tank: "Roof water tank, one day"
+who: {structure: Structural engineer, architect: Architect or licensed surveyor, electrician: Licensed electrician, plumber: Plumber, office: Local body}
+ask:
+  - [structure, "Test the soil, then decide the foundation, the size and steel of the {pillars} pillars, the beams and the slab. The pillars are drawn at 300 × 230 mm and are not calculated."]
+  - [structure, "Confirm that the roof can carry a {tank} litre water tank. Full, it weighs about {tonnes} tonnes. It is drawn above {tank_room}."]
+  - [structure, "Cast hooks for {fans} ceiling fans into the slab. Never hang a fan from a false ceiling."]
+  - [architect, "Confirm the gaps, floor area and height on this drawing for your street, and prepare the approval drawings."]
+  - [architect, "The clear height is {clear} mm under the slab and {under} mm under a false ceiling. The rule asks for 2750 mm in living rooms, bedrooms and kitchens."]
+  - [electrician, "Check the {load} kW of connected points, choose the breakers, earthing and 30 mA leakage protection, and apply for the supply."]
+  - [electrician, "Confirm the {circuits} circuits and the wire sizes. Long runs, AC units and geysers may need thicker wire."]
+  - [plumber, "Confirm the drain levels. The longest drain outside is {drain} m and needs to fall about {fall} mm at 1 in 57."]
+  - [plumber, "Find out whether the street has a sewer. If not, a septic tank has to be planned."]
+  - [office, "Rainwater harvesting is part of the building rules. Its design is not drawn here."]
+ask_solar: [office, "Houses with more than 150 sq m of plinth area need a solar water heater provision. This house has {built} sq m of floor area."]
+ask_smart: [electrician, "Smart switches need a neutral wire in every switchboard."]
+chat:
+  set: "{part} in {rooms}: {choice}."
+  some: "It does not fit in {rooms}."
+  placed: "{item} in {room} is now on the {wall} wall."
+  added: "{item} added to {room}, {size} mm."
+  removed: "{item} removed from {room}."
+  walls_of: "Walls of {room}"
+  one_wall: "One wall of {room}"
+  back: as in the colour set
+  house_paint: "House colours: {name}"
+  furnished: "Furniture, wiring and pipes are drawn too. See the Fittings tab."
+walls: {N: north, S: south, E: east, W: west}
+csv: {item: Item, amount: Quantity, unit: Unit, rate: Your rate, total: Cost, sum: Total, note: "Worked out from the drawing with nothing added for waste. Fill in your own rates."}
+paints:
+  ivory: [Ivory and wood, Calm and modern. Suits any street.]
+  sandal: [Sandal and brick, "Warm, and hides dust well."]
+  chettinad: [Chettinad, Cream with deep red and green edges.]
+  terracotta: [Terracotta, Earth colours that go with a tiled path.]
+  mustard: [Mustard gold, Bright and sunny in front.]
+  leaf: [Leaf green, Quiet green that goes with plants.]
+  mint: [Mint and teal, Cool and fresh for hot places.]
+  sky: [Sky blue, Light blue with white edges.]
+  navy: [Navy and brass, White house with a dark blue band.]
+  graphite: [Graphite, Grey with a warm orange edge.]
+  rose: [Rose, Soft pink with a deep rose band.]
+  lavender: [Lavender, Pale violet with a plum band.]

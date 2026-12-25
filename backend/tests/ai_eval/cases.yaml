@@ -1,0 +1,61 @@
+# start: empty, or home = hall_1, kitchen_1, dining_1, bedroom_1, bedroom_2, bathroom_1 (attached to bedroom_1), parking_1
+# want: the operations that must come back, in any order. ask: a question must come back.
+- {text: "2BHK, one car parking, kitchen near the dining, ground floor only", start: empty, ask: true, want: [[add_room, {type: bedroom, count: 2}], [add_room, {type: parking}], [add_room, {type: hall}], [add_room, {type: dining}]]}
+- {text: "I want a 3BHK with two bathrooms", start: empty, want: [[add_room, {type: bedroom, count: 3}], [add_room, {type: bathroom, count: 2}], [add_room, {type: hall}], [add_room, {type: kitchen}]]}
+- {text: "1 BHK with one bathroom and a pooja room", start: empty, want: [[add_room, {type: bedroom}], [add_room, {type: bathroom}], [add_room, {type: pooja}]]}
+- {text: "Add a hall", start: empty, want: [[add_room, {type: hall}]]}
+- {text: "add a pooja room", start: home, want: [[add_room, {type: pooja}]]}
+- {text: "I need one more bedroom", start: home, want: [[add_room, {type: bedroom}]]}
+- {text: "Add two bathrooms", start: home, want: [[add_room, {type: bathroom, count: 2}]]}
+- {text: "add an attached bathroom to bedroom 2", start: home, want: [[add_room, {type: bathroom, attached_to: bedroom_2}]]}
+- {text: "add a pooja room near the kitchen", start: home, want: [[add_room, {type: pooja, near: kitchen_1}]]}
+- {text: "add a 10x12 bedroom", start: home, want: [[add_room, {type: bedroom, w: 10, h: 12}]]}
+- {text: "make the kitchen bigger", start: home, want: [[resize_room, {target: kitchen_1, delta: 1}]]}
+- {text: "make the hall a bit larger", start: home, want: [[resize_room, {target: hall_1, delta: 1}]]}
+- {text: "reduce the dining room", start: home, want: [[resize_room, {target: dining_1, delta: -1}]]}
+- {text: "make the kitchen 2 feet bigger", start: home, want: [[resize_room, {target: kitchen_1, delta: 2}]]}
+- {text: "make bedroom 1 12 x 14 feet", start: home, want: [[resize_room, {target: bedroom_1, w: 12, h: 14}]]}
+- {text: "resize the hall to 4 x 5 metres", start: home, want: [[resize_room, {target: hall_1, w: 4, h: 5, unit: m}]]}
+- {text: "make it bigger", start: home, ask: true, want: []}
+- {text: "make it bigger", start: home, selected: hall_1, want: [[resize_room, {target: hall_1, delta: 1}]]}
+- {text: "make the bedroom bigger", start: home, ask: true, want: []}
+- {text: "remove the dining", start: home, want: [[remove_room, {target: dining_1}]]}
+- {text: "delete bedroom 2", start: home, want: [[remove_room, {target: bedroom_2}]]}
+- {text: "I don't want parking", start: home, want: [[remove_room, {target: parking_1}]]}
+- {text: "swap the kitchen and the dining", start: home, want: [[swap_rooms, {a: kitchen_1, b: dining_1}]]}
+- {text: "exchange bedroom 1 and bedroom 2", start: home, want: [[swap_rooms, {a: bedroom_1, b: bedroom_2}]]}
+- {text: "move the kitchen to the east side", start: home, want: [[move_room, {target: kitchen_1, side: E}]]}
+- {text: "move the dining next to the hall", start: home, want: [[move_room, {target: dining_1, near: hall_1}]]}
+- {text: "move bedroom 2 to the north", start: home, want: [[move_room, {target: bedroom_2, side: N}]]}
+- {text: "rename bedroom 1 to Amma's room", start: home, want: [[rename_room, {target: bedroom_1, label: "Amma's room"}]]}
+- {text: "make the bedroom 1 door open outwards", start: home, want: [[set_door_swing, {door: door_bedroom_1, swing: out}]]}
+- {text: "hinge the kitchen door on the right", start: home, want: [[set_door_swing, {door: door_kitchen_1, hinge: right}]]}
+- {text: "make the bedroom 2 door open inwards", start: home, want: [[set_door_swing, {door: door_bedroom_2, swing: in}]]}
+- {text: "add a window to the hall on the north wall", start: home, want: [[add_window, {room: hall_1, wall: N}]]}
+- {text: "add a door to the kitchen on the east", start: home, want: [[add_door, {room: kitchen_1, wall: E}]]}
+- {text: "make it ground plus one", start: home, want: [[set_floors, {floors: 2}]]}
+- {text: "G+2 please", start: home, want: [[set_floors, {floors: 3}]]}
+- {text: "add a bedroom upstairs", start: home, want: [[set_floors, {floors: 2}], [add_room, {type: bedroom, floor: 1}]]}
+- {text: "undo that", start: home, want: [[undo, {}]]}
+- {text: "redo", start: home, want: [[redo, {}]]}
+- {text: "parking for two cars", start: empty, want: [[add_room, {type: parking, spaces: 2}]]}
+- {text: "what a nice day", start: home, ask: true, want: []}
+- {text: "2BHK வீடு வேண்டும், இரண்டு குளியலறை", start: empty, want: [[add_room, {type: bedroom, count: 2}], [add_room, {type: bathroom, count: 2}], [add_room, {type: hall}], [add_room, {type: kitchen}]]}
+- {text: "சமையலறையை பெரிதாக்கு", start: home, want: [[resize_room, {target: kitchen_1, delta: 1}]]}
+- {text: "ஒரு பூஜை அறை சேர்", start: home, want: [[add_room, {type: pooja}]]}
+- {text: "படுக்கையறை 2 ஐ நீக்கு", start: home, want: [[remove_room, {target: bedroom_2}]]}
+- {text: "ஹாலை 14 x 12 அடி ஆக்கு", start: home, want: [[resize_room, {target: hall_1, w: 14, h: 12}]]}
+- {text: "சமையலறையையும் உணவறையையும் இடம் மாற்று", start: home, want: [[swap_rooms, {a: kitchen_1, b: dining_1}]]}
+- {text: "படுக்கையறை 1 கதவை வெளியே திறக்கும்படி மாற்று", start: home, want: [[set_door_swing, {door: door_bedroom_1, swing: out}]]}
+- {text: "மேலே ஒரு மாடி வேண்டும்", start: home, want: [[set_floors, {floors: 2}]]}
+- {text: "கார் நிறுத்த இடம் வேண்டும்", start: empty, want: [[add_room, {type: parking}]]}
+- {text: "கடைசி மாற்றத்தை ரத்து செய்", start: home, want: [[undo, {}]]}
+- {text: "paint the house sky blue", start: home, want: [[set_finish, {paint: sky}]]}
+- {text: "marble floor in the hall", start: home, want: [[set_style, {part: floor, choice: marble, room: hall_1}]]}
+- {text: "brick wall in bedroom 1", start: home, want: [[set_style, {part: feature, choice: brick, room: bedroom_1}]]}
+- {text: "mosaic tiles in the bathroom", start: home, want: [[set_style, {part: walltiles, choice: mosaic, room: bathroom_1}]]}
+- {text: "steel railing on the terrace", start: home, want: [[set_finish, {railing: steel}]]}
+- {text: "remove the spot lights in the hall", start: home, want: [[set_style, {part: lights, choice: simple, room: hall_1}]]}
+- {text: "put the terrace stairs inside the house", start: home, want: [[set_terrace_stairs, {place: inside}]]}
+- {text: "படிகளை வெளியே வை", start: home, want: [[set_terrace_stairs, {place: outside}]]}
+- {text: "வீட்டுக்கு நீல நிறம்", start: home, want: [[set_finish, {paint: sky}]]}

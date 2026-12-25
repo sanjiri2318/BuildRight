@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+backend/data/
+backend/.env
+.env
+frontend/test-results/
+frontend/playwright-report/
+windows/payload.tar.xz
+windows/*.syso
+*.exe

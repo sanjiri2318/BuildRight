@@ -1,0 +1,96 @@
+titles:
+  TN-SETBACK-FRONT: Front gap
+  TN-SETBACK-SIDE: Side gap
+  TN-SETBACK-REAR: Rear gap
+  TN-COVERAGE: Ground covered
+  TN-FSI: Total floor area (FSI)
+  TN-FLOORS: Number of floors
+  TN-HEIGHT: Building height
+  TN-PARKING: Car parking
+  TN-ROOM-SIZE: Room sizes
+  TN-VENTILATION: Windows and air
+  TN-STAIRS: Stairs
+  TN-PARAPET: Wall round the terrace
+  BR-ACCESS: Way into every room
+empty: Add rooms to check this.
+rules:
+  TN-SETBACK-FRONT:
+    PASS: "The house is {actual} from the road side. At least {required} is needed."
+    FAIL: "The house is {actual} from the road side. It must be at least {required}. Move it back by {diff}."
+  TN-SETBACK-SIDE:
+    PASS: "The side gap is {actual}. At least {required} is needed."
+    FAIL: "The side gap is {actual}. It must be at least {required}, so {diff} more is needed."
+  TN-SETBACK-REAR:
+    PASS: "The rear gap is {actual}. At least {required} is needed at this height."
+    FAIL: "The rear gap is {actual}. It must be at least {required}, so {diff} more is needed."
+  TN-COVERAGE:
+    PASS: "The house covers {actual} of the plot. The limit is {required}."
+    FAIL: "The house covers {actual} of the plot. The limit is {required}."
+    UNKNOWN: "The house covers {actual} of the plot. The 2019 rule for houses gives no coverage limit, so this is not checked."
+  TN-FSI:
+    PASS: "Total floor area is {actual} times the plot. The limit is {required}."
+    FAIL: "Total floor area is {actual} times the plot. The limit is {required}. Make rooms smaller or remove a floor."
+  TN-FLOORS:
+    PASS: "{actual} floor(s). Up to {required} are allowed."
+    FAIL: "{actual} floors. Only {required} are allowed, which is ground plus two."
+  TN-HEIGHT:
+    PASS: "The roof is about {actual} above the ground. The limit is {required}."
+    FAIL: "The roof is about {actual} above the ground. The limit is {required}. Use fewer floors."
+  TN-PARKING:
+    PASS: "{actual} car space(s). {required} needed for a house this size in a city or town."
+    FAIL: "{actual} car space(s). {required} needed for a house this size in a city or town. Each space is 2.5 m x 5 m."
+  TN-ROOM-SIZE:
+    PASS: "Every room meets the smallest size allowed."
+    FAIL: "Too small: {rooms}. The first one is {actual} and needs at least {required}."
+  TN-VENTILATION:
+    PASS: "Every room that needs one has a large enough window."
+    FAIL: "Not enough window area: {rooms}. The first one has {actual} and needs {required}."
+  TN-STAIRS:
+    PASS: "The stairs reach the terrace. The steps are {actual} high. Up to {required} is allowed."
+    FAIL: "The steps are {actual} high. Up to {required} is allowed."
+    WARN: "No stairs reach the terrace. Choose inside or outside on the Terrace tab, and the rooms are arranged again with stairs. If they do not fit, remove or shrink a room, or add a floor."
+  TN-PARAPET:
+    PASS: "The wall round the terrace is {actual} high. It must be at least {required}, and up to 1.50 m."
+    FAIL: "The wall round the terrace is {actual} high. It must be at least {required}."
+  BR-ACCESS:
+    PASS: "Every room can be reached from the front door."
+    WARN: "No door leads to: {rooms}. Try moving these rooms or making them larger."
+    THROUGH: "You can only reach these through a bedroom, the kitchen, the pooja room or the car space: {rooms}. Try moving or removing a room, or add a floor."
+rooms: {hall: Hall, bedroom: Bedroom, kitchen: Kitchen, dining: Dining, bathroom: Bathroom, parking: Parking, pooja: Pooja, stair: Stairs, passage: Passage, stair_roof: Stair room}
+ops:
+  set_plot: "Plot set to {width:g} x {depth:g} {unit}"
+  add_room: "Add {count}{room}"
+  remove_room: "Remove {target}"
+  resize_room: "Resize {target}"
+  move_room: "Move {target}"
+  swap_rooms: "Swap {a} and {b}"
+  rename_room: "Rename {target} to {label}"
+  add_door: "Add a door to {room}"
+  move_door: "Move the door of {door}"
+  set_door_swing: "Change how the door of {door} opens"
+  add_window: "Add a window to {room}"
+  use_drawing: "Use my plan drawing"
+  set_floors: "Set floors to {floors}"
+  set_terrace_stairs: {inside: Terrace stairs inside the house, outside: Terrace stairs outside the house}
+  place_item: "Move {item}"
+  add_item: "Add {item}"
+  remove_item: "Remove {item}"
+say:
+  which_colour: "Which colour? Say one, such as: paint the house blue, or paint bedroom 1 green. The Colours tab shows 12 matching sets."
+  done: "Done."
+  sizes: "{name} is {w} x {h}."
+  others: "Other rooms were adjusted to fit."
+  all_pass: "No rule problems found."
+  problems: "Please look at:"
+  not_done: "I could not do this:"
+  nothing_undo: "There is nothing to undo."
+  nothing_redo: "There is nothing to redo."
+  rephrase: "I did not understand that. Try \"add a bedroom\", \"make the kitchen bigger\" or \"undo\"."
+  which: "Which {room} do you mean?"
+  which_any: "Which room do you mean? You can also tap it on the plan first."
+  baths: "How many bathrooms would you like, and should one be attached to a bedroom?"
+  stairs_where: "Do you want the terrace stairs inside or outside the house?"
+  stairs_inside: "Your house has a terrace, and its stairs are inside the house now. Do you want the terrace stairs inside or outside the house?"
+  stairs_outside: "Your house has a terrace, and its stairs are outside the house now. Do you want the terrace stairs inside or outside the house?"
+  stairs_none: "Your house has a terrace, but these rooms leave no space for stairs to it. Remove or shrink a room, or add a floor, and I will add the stairs."
+errors: []

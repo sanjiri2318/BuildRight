@@ -1,0 +1,59 @@
+from typing import Literal
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from ..ai import explainer, interpreter
+from ..auth.jwt import current_user
+from ..interior import view as fittings
+from ..models.db import Message, User, get_db
+from ..ops import engine
+from ..rules.tn_residential import run_all
+from . import store
+
+router = APIRouter(prefix="/projects", tags=["chat"])
+
+
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    selected: str | None = Field(None, max_length=60)
+    lang: Literal["en", "ta"] = "en"
+
+
+@router.post("/{pid}/chat")
+def chat(pid: str, body: ChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = store.get_project(db, user, pid)
+    before = store.load(db, p)
+    plan, changes, problems, question = before, [], [], None
+    moved = False
+    for op in interpreter.interpret(body.text, before, body.selected, body.lang):
+        if op.op == "ask_clarification":
+            question = op.params["question"]
+        elif op.op in ("undo", "redo"):
+            if not store.step(db, p, -1 if op.op == "undo" else 1):
+                problems.append(explainer.say("nothing_" + op.op, body.lang))
+            moved, plan = True, store.load(db, p)
+        else:
+            changes.append(op)
+    plan, done, failed = engine.apply_batch(plan, changes)
+    reasons: dict[str, list[str]] = {}
+    for op, e in failed:
+        reasons.setdefault(explainer.error(str(e), body.lang), []).append(explainer.describe(op, body.lang))
+    problems += [f"{', '.join(what)}. {why}" for why, what in reasons.items()]
+    if done:
+        plan = store.save(db, p, plan, done, "ai")
+    parts = [explainer.summary(before, plan, done, run_all(plan), body.lang)] if done or (moved and not problems) else []
+    if done:
+        parts += fittings.said(plan, done, body.lang)
+        if not before.rooms and plan.rooms:
+            parts.append(fittings.words(body.lang)["chat"]["furnished"])
+    if problems:
+        parts.append(explainer.say("not_done", body.lang) + " " + " ".join(problems))
+    if question:
+        parts.append(question)
+    if done and plan.rooms and plan.terrace and (not before.rooms and not plan.stairs or plan.terrace.stairs == "none"):
+        parts.append(explainer.say(f"stairs_{plan.terrace.stairs}", body.lang))
+    reply = "\n".join(parts) or explainer.say("rephrase", body.lang)
+    db.add_all([Message(project_id=p.id, role="user", text=body.text), Message(project_id=p.id, role="ai", text=reply)])
+    db.commit()
+    return store.view(db, p, body.lang) | {"reply": reply, "operations": [o.model_dump() for o in done],
+                                           "needs_answer": bool(question) or not parts}

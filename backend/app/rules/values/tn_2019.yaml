@@ -1,0 +1,53 @@
+# Rule values for an ordinary house: one dwelling, "other areas" (not a continuous building area or EWS area).
+# basis: gazette   = read directly from the 2019 gazette PDF (ccmc.gov.in copy)
+#        secondary = an amendment read through another site's summary, not the amending gazette itself
+# A value of null makes the check UNKNOWN. It never passes silently.
+front_setback_m:
+  source: "TNCDBR 2019, Rule 35(1)(a), row E(i)"
+  basis: gazette
+  by_road_width_m: [{upto: 9.0, value: 1.5}, {upto: 18.0, value: 3.0}, {upto: 30.5, value: 4.5}, {upto: null, value: 6.0}]
+side_setback_m:            # one_side: the rule asks for this gap on one side only
+  source: "TNCDBR 2019, Rule 35(1)(a), row E(ii)"
+  basis: gazette
+  by_height_m:
+    - {upto: 7.0, by_plot_width_m: [{upto: 9.0, value: 1.0, one_side: true}, {upto: null, value: 1.0, one_side: false}]}
+    - {upto: 14.0, by_plot_width_m: [{upto: 6.0, value: 1.0, one_side: true}, {upto: 9.0, value: 1.5, one_side: true}, {upto: null, value: 1.5, one_side: false}]}
+rear_setback_m:
+  source: "TNCDBR 2019, Rule 35(1)(a), rear set back row"
+  basis: gazette
+  by_height_m: [{upto: 7.0, value: 0.0}, {upto: 14.0, value: 1.5}]
+max_fsi: {source: "TNCDBR 2019, Rule 35(1)(a), row D", basis: gazette, value: 2.0}
+max_height_m: {source: "TNCDBR 2019, Rule 35(1)(a), row B; 12 m raised to 14 m by G.O. Ms. 69 of 2024", basis: secondary, value: 14.0}
+max_floors: {source: "TNCDBR 2019, Rule 35(1)(a), row B (ground + 2)", basis: gazette, value: 3}
+max_coverage_pct: {source: "TNCDBR 2019, Rule 35(1)(a) lists no coverage limit for houses", basis: gazette, value: null}
+parking_spaces:            # municipal areas, one dwelling. Panchayat areas need less.
+  source: "TNCDBR 2019, Annexure IV, Part I (1)(A)"
+  basis: gazette
+  none_upto_sqm: 50.0
+  half_upto_sqm: 75.0      # one car space per two dwellings: rounded up to one
+  sqm_per_space: 75.0
+min_rooms:
+  source: "TNCDBR 2019, Rule 52(5) to 52(7)"
+  basis: gazette
+  habitable: {area_sqm: 7.5, width_m: 2.4}
+  kitchen_with_dining_room: {area_sqm: 5.0, width_m: 1.8}
+  kitchen_without_dining_room: {area_sqm: 7.5, width_m: 2.1}
+  bathroom: {area_sqm: 2.4, width_m: 1.2}    # bath and water closet combined
+ventilation:
+  source: "TNCDBR 2019, Rule 52(16)"
+  basis: gazette
+  min_ratio: 0.125
+  kitchen_factor: 1.25
+  bathroom_sqm: 0.3        # Rule 52(7)(c)(v)
+parapet:
+  source: "TNCDBR 2019, Rule 52(13)"
+  basis: gazette
+  min_m: 1.2
+  max_m: 1.5
+stairs:                    # houses other than high rise buildings
+  source: "TNCDBR 2019, Rule 52(17); open steps beside the house: Rule 28(a)(iii)"
+  basis: gazette
+  width_m: 0.75
+  tread_m: 0.25
+  riser_m: 0.19
+  risers_in_a_flight: 15

@@ -1,0 +1,14 @@
+alembic==1.20.1
+bcrypt==5.1.0
+email-validator==2.4.0
+ezdxf==1.4.5
+fastapi==0.168.4
+pillow==13.0.0
+psycopg2-binary==2.9.13
+pydantic==2.14.4
+pydantic-settings==2.16.4
+PyJWT==2.15.1
+PyYAML==6.0.5
+reportlab==5.2.0
+SQLAlchemy==2.1.10
+uvicorn==0.58.0

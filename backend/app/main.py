@@ -1,0 +1,54 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from .api import chat, export, projects, rules
+from .auth import routes as auth
+from .config import settings
+from .models.db import Base, engine
+from .schemas.plan import OpError
+
+STATIC = Path(__file__).parent / "static"
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if engine.dialect.name == "sqlite":      # PostgreSQL uses the Alembic migrations
+        Base.metadata.create_all(engine)
+    yield
+
+
+app = FastAPI(title="BuildRight", version="1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=settings().cors, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.exception_handler(OpError)
+def op_error(_, e: OpError):
+    return JSONResponse({"error": "op_invalid", "message": str(e)}, status_code=422)
+
+
+v1 = APIRouter(prefix="/api/v1")
+for part in (auth, projects, chat, export, rules):
+    v1.include_router(part.router)
+
+
+@v1.get("/health")
+def health():
+    return {"ok": True}
+
+
+app.include_router(v1)
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def web(path: str):
+    """The built web app. Unknown paths open the app itself."""
+    if path.startswith("api/"):
+        return JSONResponse({"detail": "Not found"}, status_code=404)
+    file = (STATIC / path).resolve()
+    if path and file.is_relative_to(STATIC.resolve()) and file.is_file():
+        return FileResponse(file)
+    if (STATIC / "index.html").is_file():
+        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return JSONResponse({"detail": "The web app is not built yet. See the README."}, status_code=404)
