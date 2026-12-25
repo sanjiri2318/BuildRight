@@ -4,7 +4,9 @@
 
 **Plan a house in Tamil Nadu by talking to it.** Enter your plot and road, see what you may build, and describe the house in English or Tamil.
 BuildRight draws a floor plan, checks it against the building rules, and shows it in 3D that you can walk through, with furniture, switches,
-wiring, pipes and a list to buy. It runs on your own computer, with no API key and no outside AI.
+wiring, pipes and a list to buy. It works on its own, with no API key and no outside AI.
+
+**[Open the website](https://build-right-pied.vercel.app)** · **[Download the Windows app](https://github.com/sanjiri2318/BuildRight/releases/latest)**
 
 ![The finished house in 3D](docs/screenshots/3d-outside.png)
 
