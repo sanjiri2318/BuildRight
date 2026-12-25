@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     token_days: int = 7
     max_projects: int = 30                    # houses in one account
     signups_per_hour: int = 60               # on the whole site
-    cors: list[str] = ["http://localhost:5173"]
+    cors: list[str] = []                      # other sites that may use the API; the web app itself needs none
 
 
 @lru_cache

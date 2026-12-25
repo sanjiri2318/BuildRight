@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "buildCommand": "python -m app.models.migrate",
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "app/main.py": {
+      "excludeFiles": "{tests/**,data/**}"
+    }
+  }
+}

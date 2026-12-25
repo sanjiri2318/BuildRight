@@ -161,3 +161,12 @@ def test_a_website_needs_only_the_database_address(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db?sslmode=require")
     s = settings.__wrapped__()
     assert s.db == "postgresql+psycopg2://u:p@host/db?sslmode=require" and len(s.secret) == 64
+
+
+def test_every_file_of_the_web_app_fits_a_website_host(client):
+    """Vercel sends at most 4.5 MB in one answer."""
+    from app.main import STATIC
+    for f in (x for x in STATIC.rglob("*") if x.is_file()):
+        r = client.get("/" + f.relative_to(STATIC).as_posix())
+        assert r.status_code == 200 and len(r.content) == f.stat().st_size < 4_400_000
+        assert ("immutable" in r.headers["cache-control"]) == ("assets" in f.parts)
