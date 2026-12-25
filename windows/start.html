@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>BuildRight</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; background: #1f3338; color: #fff; font: 16px "Segoe UI", sans-serif; }
+  svg { width: 88px; } h1 { margin: 0; font-size: 28px; font-weight: 600; } p { margin: 0; color: #c9d6d8; }
+  i { width: 180px; height: 4px; border-radius: 2px; background: #35505699; overflow: hidden; } i::after { content: ""; display: block; width: 40%; height: 100%; background: #6cc3b5; animation: go 1.2s ease-in-out infinite alternate; }
+  @keyframes go { to { transform: translateX(150%); } }
+</style>
+<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 25V7h18v18h-8v-7h-3" fill="none" stroke="#fff" stroke-width="2.6"/></svg>
+<h1>BuildRight</h1>
+<i></i>
+<p id="say">Starting</p>
+<script>
+  const url = "{{URL}}";
+  setTimeout(() => { document.getElementById("say").textContent = "The first start takes a little longer"; }, 4000);
+  const look = () => fetch(url + "/api/v1/health", { mode: "no-cors", cache: "no-store" }).then(() => location.replace(url), () => setTimeout(look, 300));
+  look();
+</script>
+</html>
