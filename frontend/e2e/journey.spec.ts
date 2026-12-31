@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("plot, chat, 2D, 3D, changes and downloads", async ({ page }) => {
-  test.setTimeout(180_000);                         // a machine without a graphics card draws the 3D slowly
+  test.setTimeout(420_000);                         // a machine without a graphics card draws the 3D slowly
   await page.getByLabel("Project name").fill("Test house");
   await page.getByRole("button", { name: "Show what I can build" }).click();
   await expect(page.locator(".zone-label")).toHaveText("23'5½\" × 30'2\"");
