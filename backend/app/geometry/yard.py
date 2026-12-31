@@ -144,6 +144,7 @@ def _spot(plan: Plan, f: Feature, w: float, d: float, taken: list[Box], done: di
         r = next((r for r in plan.rooms if r.id == f.near), None)
         near = done.get(holds.get(f.near, "")) or (r and (r.x, r.y, r.x + r.w, r.y + r.h))
     ahead = done.get(holds.get(f.behind, ""))
+    follows = any(q.behind and holds.get(q.behind) == f.id for q in plan.features if not q.inside and not q.roof)
     middle, front = _seen(plan, house)
     depth = (house[2] - house[0]) if side_on else (house[3] - house[1])
     best = None
@@ -170,6 +171,8 @@ def _spot(plan: Plan, f: Feature, w: float, d: float, taken: list[Box], done: di
                 else:                          # in front, where people come in
                     cost += max(0, v - front + depth / 2) * 1.5 + abs(u - middle) * 3
                     cost += 0.35 * min((_apart(box, t) for t in doors), default=0)
+                if follows and not ahead and v < front - depth / 2:          # room for what stands behind it, before the house begins
+                    cost += 4 * max(0, v + (a if side_on else b) / 2 + 2.6 - front + depth / 2)
                 if best is None or cost < best[0] - 1e-9:
                     best = cost, box
     return best and best[1]

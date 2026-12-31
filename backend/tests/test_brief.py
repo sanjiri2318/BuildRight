@@ -59,6 +59,14 @@ def test_a_long_message_gets_every_wish(long_house):
     assert swing.y >= pond.y + pond.h and baba.inside        # the road is in the south
 
 
+@pytest.mark.parametrize("side", "NSEW")
+def test_the_swing_is_behind_the_pond_from_every_road(make, side):
+    plan, *_ = tell(make(70, 80, side, 30), LONG)
+    pond, swing = (next(f for f in plan.features if f.kind == k) for k in ("pond", "swing"))
+    near = {"S": swing.y - pond.y - pond.h, "N": pond.y - swing.y - swing.h, "W": swing.x - pond.x - pond.w, "E": pond.x - swing.x - swing.w}[side]
+    assert near >= 0
+
+
 def test_the_plan_is_the_same_after_saving(long_house):
     plan = long_house[0]
     assert Plan.model_validate(json.loads(plan.model_dump_json())) == plan
