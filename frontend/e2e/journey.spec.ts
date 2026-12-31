@@ -256,3 +256,20 @@ test("speaking fills the message box", async ({ page }) => {
   await hear("ஒரு பூஜை அறை சேர்");
   await expect(box).toHaveValue("ஒரு பூஜை அறை சேர்");
 });
+
+test("a house in the user's own words, and a fountain on the terrace", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByLabel("Project name").fill("Dream house");
+  await page.locator(".plot-form input[type=number]").nth(0).fill("60");
+  await page.locator(".plot-form input[type=number]").nth(1).fill("80");
+  await page.getByRole("button", { name: "Show what I can build" }).click();
+  await say(page, "i need 3bhk with wide car parking and garden around my house, buddha statue in the middle of the pond and back of that i need a swing, on left side i want pooja room like a temple, "
+    + "right side open kitchen, wooden stairs, in between kitchen and stair a saibaba statue, in first floor another two master bed room with attached bathroom both in L shape with balcony opposite to the door");
+  await expect(page.locator(".msg.ai").last()).toContainText("Buddha statue");
+  await expect(page.locator(".msg.ai").last()).toContainText("Sai Baba statue");
+  await pane(page, "Plan");
+  await expect(page.locator(".yard")).not.toHaveCount(0);
+  await say(page, "add a fountain in the terrace");
+  await expect(page.locator(".msg.ai").last()).toContainText("Fountain (on the terrace)");
+  await expect(page.locator(".msg.ai").last()).not.toContainText("inside or outside");
+});

@@ -1,6 +1,6 @@
 """The drawing as simple shapes in metres. DXF, PDF and PNG all draw this same list."""
 from dataclasses import dataclass, field
-from ..geometry import build, terrace
+from ..geometry import build, terrace, yard
 from ..geometry.plot import zone
 from ..interior import symbols
 from ..interior.design import design
@@ -9,7 +9,9 @@ from ..schemas.plan import FT, Plan
 DISCLAIMER = ("Early planning help only. Not an approval drawing and not a structural design. "
               "Pillar sizes and positions are drawn, not calculated. Have a licensed engineer check before building.")
 NAMES = {"hall": "Hall", "bedroom": "Bedroom", "kitchen": "Kitchen", "dining": "Dining", "bathroom": "Bathroom",
-         "parking": "Parking", "pooja": "Pooja", "stair": "Stairs", "passage": "Passage", "stair_roof": "Stair room"}
+         "parking": "Parking", "pooja": "Pooja", "stair": "Stairs", "passage": "Passage", "stair_roof": "Stair room",
+         "balcony": "Balcony", "dressing": "Dressing", "store": "Store", "utility": "Utility", "sitout": "Sit-out", "study": "Study", "library": "Library", "office": "Office", "gym": "Gym",
+         "theatre": "Home theatre", "lounge": "Lounge", "servant": "Helper's room", "prayer": "Prayer room"}
 # What each drawing shows on top of the walls
 SHEETS = {"plan": ("FURNITURE", "CEILING"), "wiring": ("ELECTRICAL", "WIRE_LIGHT", "WIRE_POWER"), "pipes": ("SOIL", "WASTE", "DRAIN", "COLD", "HOT", "PLUMBING")}
 
@@ -31,7 +33,10 @@ def room_name(plan: Plan, r) -> str:
         return r.label
     if r.id in NAMES:
         return NAMES[r.id]
-    same = [q for q in plan.rooms if q.type == r.type and q.id not in NAMES]
+    if use := r.style.get("use"):
+        same = [q for q in plan.rooms if q.style.get("use") == use]
+        return NAMES[use] + (f" {same.index(r) + 1}" if len(same) > 1 else "")
+    same = [q for q in plan.rooms if q.type == r.type and q.id not in NAMES and not q.style.get("use")]
     return NAMES[r.type] + (f" {same.index(r) + 1}" if len(same) > 1 else "")
 
 
@@ -87,7 +92,6 @@ def _terrace(plan: Plan, floor: int, d) -> list[Shape]:
         x, y, w, h, _ = max(t.outside.steps, key=lambda s: s[2] * s[3]) if floor == 0 else next(s for s in t.outside.steps if s[4] == top)
         out.append(Shape("TEXT", "text", (x + w / 2, y + h / 2, 0.14), "UP" if floor == 0 else "DOWN"))
     if floor == plan.floors:
-        out.append(Shape("STAIRS", "rect", (t.x, t.y, t.w, t.h)))
         out += [Shape("WALLS", "rect", p, fill=True) for p in t.parapet]
         tank = next((m for m in d.plumbing.marks if m.kind == "tank"), None) if d else None
         x, y = terrace.label(plan, (tank.x, tank.y) if tank else None)
@@ -106,12 +110,15 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
     spot = {"N": (p.width_m / 2, p.depth_m + 0.35), "S": (p.width_m / 2, -0.6), "E": (p.width_m + 0.9, p.depth_m / 2),
             "W": (-0.9, p.depth_m / 2)}[side]
     out.append(Shape("TEXT", "text", (*spot, 0.28), f"ROAD {p.road_width_m:.2f} m"))
+    if plan.terrace and floor == plan.floors:       # under everything that stands on it
+        t = plan.terrace
+        out.append(Shape("STAIRS", "rect", (t.x, t.y, t.w, t.h)))
     rooms = {r.id: r for r in plan.rooms}
     openings = [o for o in [*plan.doors, *plan.windows] if rooms[o.room].floor == floor]
     holes = [build.opening_rect(plan, o) for o in openings]
     for w in plan.walls:
         if w.floor == floor:
-            out += [Shape("WALLS", "rect", piece, fill=True) for piece in _cut(w, holes)]
+            out += [Shape("RAILS" if w.rail else "WALLS", "rect", piece, fill=not w.rail) for piece in _cut(w, holes)]
     for c in plan.columns:
         if c.top_floor >= floor:
             out.append(Shape("PILLARS", "rect", (c.x, c.y, c.w, c.h), fill=True, data={"id": c.id}))
@@ -120,6 +127,9 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
             along_x = w > h
             for t in (0, 1 / 3, 2 / 3, 1):
                 out.append(Shape("WINDOWS", "line", (x, y + h * t, x + w, y + h * t) if along_x else (x + w * t, y, x + w * t, y + h)))
+        elif o.kind == "glass":                 # two sliding panels
+            for t, a, b in ((0.35, 0, 0.55), (0.65, 0.45, 1)):
+                out.append(Shape("WINDOWS", "line", (x + w * a, y + h * t, x + w * b, y + h * t) if w > h else (x + w * t, y + h * a, x + w * t, y + h * b)))
         elif o.kind == "door":
             s = build.swing(plan, o)
             hx, hy = s["hinge"]
@@ -129,6 +139,13 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
             if (b - a) % 360 > 180:
                 a, b = b, a
             out.append(Shape("DOORS", "arc", (hx, hy, o.width, a % 360, b % 360)))
+    if floor == 0:
+        out += [Shape("GARDEN", "ellipse", (q["x"], q["y"], q["r"], q["r"])) for q in yard.plants(plan)]
+    for f in plan.features:
+        if not f.inside and f.w and floor == (f.floor if f.roof else 0):
+            out += [Shape("GARDEN", k, (n[0], n[1], n[2] - n[0], n[3] - n[1]) if k == "rect" else tuple(n)) for k, *n in yard.art(f)]
+            if not f.within:
+                out.append(Shape("TEXT", "text", (f.x + f.w / 2, f.y - 0.16, 0.17), "Plant bed" if f.kind == "planter" else f.kind.capitalize()))
     out += _inside(plan, floor, sheets)
     d = design(plan)
     out += _terrace(plan, floor, d)

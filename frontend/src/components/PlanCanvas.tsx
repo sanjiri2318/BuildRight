@@ -107,8 +107,10 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
             {open.rails.map(([x, y, , a, b], i) => <line key={i} className="rail" x1={x} y1={Y(y)} x2={a} y2={Y(b)} />)}{open.pole && <circle cx={open.pole[0]} cy={Y(open.pole[1])} r={0.05} />}
           </g>
         )}
+        {floor === 0 && drawing.plants.map((p, i) => <g key={i} className={`plant ${p.kind}`}><circle cx={p.x} cy={Y(p.y)} r={p.r} />{p.kind === "tree" ? <circle cx={p.x} cy={Y(p.y)} r={p.r * 0.5} /> : <circle cx={p.x} cy={Y(p.y)} r={p.r * 0.35} />}</g>)}
+        {drawing.yard.filter((f) => (f.floor ?? 0) === floor).map((f) => <g key={f.id} className={`yard y-${f.kind}${selected === f.id ? " on" : ""}`} data-yard={f.id} onClick={() => pick(f.id)}><title>{`${f.name} ${Math.round(f.rect[2] * 1000)} × ${Math.round(f.rect[3] * 1000)} mm`}</title><Marks list={f.art} top={H} /></g>)}
         {rooms.map((r) => (
-          <rect key={r.id} {...rect(r.x, r.y, r.w, r.h)} className={`room t-${r.type}${selected === r.id ? " on" : ""}${bad.has(r.id) ? " bad" : ""}`} data-room={r.id}
+          <rect key={r.id} {...rect(r.x, r.y, r.w, r.h)} className={`room t-${r.type}${r.style?.use ? ` u-${r.style.use}` : ""}${selected === r.id ? " on" : ""}${bad.has(r.id) ? " bad" : ""}`} data-room={r.id}
             role="button" tabIndex={0} aria-label={`${roomName(plan, r, lang)} ${len(r.w, unit)} × ${len(r.h, unit)}`} aria-pressed={selected === r.id}
             onClick={() => pick(r.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(selected === r.id ? null : r.id); } }} />
         ))}
@@ -116,13 +118,15 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
         {sheet === "plan" && fit?.items.filter((i) => i.floor === floor).map((i) => (
           <g key={i.id} className={`item${selected === i.id ? " on" : ""}`} data-item={i.id} onClick={() => pick(i.id)}><title>{`${i.name} ${Math.round(i.w * 1000)} × ${Math.round(i.d * 1000)} mm`}</title><Marks list={i.art} top={H} /></g>
         ))}
-        {plan.walls.filter((w) => w.floor === floor).map((w, i) => <rect key={i} {...rect(w.x, w.y, w.w, w.h)} className="wall" />)}
+        {plan.walls.filter((w) => w.floor === floor).map((w, i) => <rect key={i} {...rect(w.x, w.y, w.w, w.h)} className={w.rail ? "wall rail" : "wall"} />)}
         {drawing.openings.filter((o) => o.floor === floor).map((o) => {
           const [x, y, w, h] = o.rect, along = w > h;
           return (
             <g key={o.id} className={`opening ${o.kind}${selected === o.id ? " on" : ""}`} data-opening={o.id} onClick={() => pick(o.id)}>
               <rect {...rect(x, y, w, h)} className="gap" />
               {o.kind === "window" && [0.02, 0.5, 0.98].map((k) => along ? <line key={k} x1={x} x2={x + w} y1={Y(y + h * k)} y2={Y(y + h * k)} /> : <line key={k} y1={Y(y)} y2={Y(y + h)} x1={x + w * k} x2={x + w * k} />)}
+              {o.kind === "glass" && [0, 1].map((k) => along ? <line key={k} x1={x + (w * k) / 2 - (k ? 0.04 : 0)} x2={x + (w * (k + 1)) / 2 + (k ? 0 : 0.04)} y1={Y(y + h * (0.36 + 0.28 * k))} y2={Y(y + h * (0.36 + 0.28 * k))} />
+                : <line key={k} y1={Y(y + (h * k) / 2 - (k ? 0.04 : 0))} y2={Y(y + (h * (k + 1)) / 2 + (k ? 0 : 0.04))} x1={x + w * (0.36 + 0.28 * k)} x2={x + w * (0.36 + 0.28 * k)} />)}
             </g>
           );
         })}
@@ -163,6 +167,10 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
               {full && <text x={cx} y={cy + size * 0.95} fontSize={size * 0.8} className="num">{len(r.w, unit)} × {len(r.h, unit)}</text>}
             </g>
           );
+        })}
+        {drawing.yard.filter((f) => (f.floor ?? 0) === floor).map((f) => {                                                   // what stands in the middle of something else is named above it
+          const [x, y, w, h] = f.rect, holds = drawing.yard.some((q) => q.within === f.id), size = Math.min(0.2, Math.max(0.13, (w * 1.6) / (f.name.length * 0.6)));
+          return <text key={f.id} className="yard-name" x={x + w / 2} y={f.within ? Y(y + h) - 0.06 : holds || ["statue", "swing", "bench", "tulsi", "lamp", "well"].includes(f.kind) ? Y(y) + size * 1.05 : Y(y + h / 2) + size * 0.35} fontSize={size}>{f.name}</text>;
         })}
         {top && drawing.terrace_label && <g className="label"><text x={drawing.terrace_label[0]} y={Y(drawing.terrace_label[1])} fontSize={0.3}>{t("terrace")}</text><text x={drawing.terrace_label[0]} y={Y(drawing.terrace_label[1]) + 0.34} fontSize={0.22} className="num">{len(top.w, unit)} × {len(top.h, unit)}</text></g>}
         {foot && dim(foot[0], off(0.75), foot[0] + foot[2], off(0.75), len(foot[2], unit))}

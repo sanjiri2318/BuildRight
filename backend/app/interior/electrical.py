@@ -83,7 +83,7 @@ def _free(space: Space, spots: list[Spot], wall: str, u: int, z: int, half: int 
     face = space.rect(wall, u - half, 0, 2 * half, 30)
     if any(hits(face, c) for c in space.columns):
         return False
-    return not any(s.solid and s.wall == wall and s.gap < 100 and max(s.h, BEHIND.get(s.kind, 0)) > z and any(hits(space.rect(wall, u - half, 0, 2 * half, 250), b) for b in s.bodies) for s in spots)
+    return not any(s.solid and (s.wall == wall and s.gap < 100 or s.h > 1700) and max(s.h, BEHIND.get(s.kind, 0)) > z and any(hits(space.rect(wall, u - half, 0, 2 * half, 250), b) for b in s.bodies) for s in spots)
 
 
 def beside_door(space: Space, spots: list[Spot], way) -> tuple[str, int] | None:

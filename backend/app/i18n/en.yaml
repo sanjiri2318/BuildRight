@@ -56,7 +56,22 @@ rules:
     PASS: "Every room can be reached from the front door."
     WARN: "No door leads to: {rooms}. Try moving these rooms or making them larger."
     THROUGH: "You can only reach these through a bedroom, the kitchen, the pooja room or the car space: {rooms}. Try moving or removing a room, or add a floor."
-rooms: {hall: Hall, bedroom: Bedroom, kitchen: Kitchen, dining: Dining, bathroom: Bathroom, parking: Parking, pooja: Pooja, stair: Stairs, passage: Passage, stair_roof: Stair room}
+rooms: {hall: Hall, bedroom: Bedroom, kitchen: Kitchen, dining: Dining, bathroom: Bathroom, parking: Parking, pooja: Pooja, stair: Stairs, passage: Passage, stair_roof: Stair room,
+        balcony: Balcony, dressing: Dressing corner, store: Store, utility: Utility, sitout: Sit-out, study: Study, library: Library, office: Office, gym: Gym, theatre: Home theatre, lounge: Family lounge, servant: Helper's room, prayer: Prayer room}
+things: {statue: Statue, pond: Pond, pool: Swimming pool, fountain: Fountain, swing: Swing, gazebo: Gazebo, bench: Bench, well: Well, tulsi: Tulsi plant, tree: Tree, slide: Children's slide, lamp: Garden lamp, plant: Plant, garden: Garden, planter: Plant bed,
+         buddha: Buddha statue, saibaba: Sai Baba statue, ganesha: Ganesha statue, krishna: Krishna statue, lakshmi: Lakshmi statue, murugan: Murugan statue, shiva: Shiva statue, saraswati: Saraswati statue, perumal: Perumal statue,
+         amman: Amman statue, jesus: Jesus statue, mary: Mother Mary statue, angel: Angel statue, elephant: Elephant statue, lion: Lion statue, horse: Horse statue, figure: Statue,
+         lift: a lift, basement: a basement, solar: solar panels, borewell: a borewell, bar: a bar, shed: a shed, party: a party area, courtyard: a courtyard, jacuzzi: a bathtub, fireplace: a fireplace, double_height: a double-height hall, shop: a shop, helipad: a helipad,
+         aquarium: an aquarium, waterfall: a waterfall, servant: a staff room, dog: a pet house, skylight: a skylight, island: a kitchen island}
+wish: {side_left: on the left, side_right: on the right, side_front: at the front, side_back: at the back, side_middle: in the middle, open: open to the hall, wide: wide, l_shape: L-shaped with a dressing corner, own_bath: own bathroom, balcony: balcony,
+       opposite: balcony opposite the door, look_temple: built like a temple, look_wood: wooden, look_stone: stone, look_steel: steel, look_glass: glass}
+unmet:
+  side: "{room} could not be {side} on this plot."
+  open: "{room} could not be left open."
+  opposite: "The {room} could not face the door of its room."
+  wide: "{room} is not as wide as I wanted. The plot is too narrow."
+  feature: "{what}: there is no space for it."
+looks: {modern: Modern, traditional: Traditional, classic: Classic, minimal: Minimal, tropical: Tropical}
 ops:
   set_plot: "Plot set to {width:g} x {depth:g} {unit}"
   add_room: "Add {count}{room}"
@@ -75,7 +90,28 @@ ops:
   place_item: "Move {item}"
   add_item: "Add {item}"
   remove_item: "Remove {item}"
+  change_room: "Change {target}"
+  add_feature: "Add {what}"
+  remove_feature: "Remove {target}"
+  set_garden: "Garden round the house"
+  new_design: "Another design"
+  start_over: "Start a new house"
 say:
+  as_asked: "As you asked: {what}."
+  look_set: "Look of the outside: {look}"
+  look: "The outside has a {look} look. Say \"another design\" for a different one."
+  not_drawn_yet: "I cannot draw {what} yet, so it is not in the plan."
+  balcony_up: "A balcony needs an upper floor. Say \"add a floor\" and I will add it."
+  family: "For {n} people I planned {beds} bedrooms. Tell me if you want more or fewer."
+  vastu: "For vastu I asked for the kitchen towards the east, the pooja towards the north and the main bedroom towards the west, as far as the plot allows. Please check it with your vastu adviser."
+  have_it: "The plan already has this: {what}. To change it, say where it should go, or say \"another\" to add one more."
+  have_it_up: "This is already on the terrace: {what}. Say \"remove\" to take it away."
+  not_on_roof: "I left this out: {what}. It is too heavy for an ordinary terrace without a special design by an engineer."
+  room_on_roof: "A room on the terrace is a room on one more floor. Tell me the number of floors, such as \"make it 2 floors\", and then add the room to the top floor."
+  roof_load: "Water and soil on a terrace are heavy. Ask your engineer to check the slab and the waterproofing before building it."
+  on_terrace: "{what} (on the terrace)"
+  two_beds: "You did not say how many bedrooms, so I planned two."
+  read_bhk: "I read {total}BHK as {total} bedrooms in all: {down} on the ground floor and {up} upstairs. Say \"add a bedroom\" for one more."
   which_colour: "Which colour? Say one, such as: paint the house blue, or paint bedroom 1 green. The Colours tab shows 12 matching sets."
   done: "Done."
   sizes: "{name} is {w} x {h}."

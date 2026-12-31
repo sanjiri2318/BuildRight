@@ -2,6 +2,8 @@ import type { Side, View } from "../api/types";
 import type { Box } from "./buildScene";
 import type { Move } from "./real";
 import { dress } from "./dress";
+import { garden } from "./garden";
+import { character } from "./looks";
 import { pipe, plate, rod } from "./shapes";
 import type { BufferGeometry } from "three";
 
@@ -10,7 +12,7 @@ export interface Tread { x0: number; x1: number; z0: number; z1: number; high: n
 
 /** What a finished house has outside. The terrace, its parapet, the stairs outside and the plinth come from the plan.
  *  Everything else, such as sunshades, compound wall, gate, pergola and plants, is only for looks. It stays inside the plot and never changes the plan. */
-export interface Exterior { boxes: Box[]; shapes: { kind: Box["kind"]; shape: BufferGeometry; floor: number }[]; treads: Tread[]; plate: { at: [number, number, number]; side: Side } | null; gates: { boxes: Box[]; move: Move }[]; curtains: Box[]; plants: { x: number; z: number; size: number; tree: boolean }[]; lamps: [number, number, number][]; tank: { at: [number, number, number]; r: number; h: number } | null }
+export interface Exterior { boxes: Box[]; garden: Exterior["shapes"]; shapes: { kind: Box["kind"]; shape: BufferGeometry; floor: number }[]; treads: Tread[]; plate: { at: [number, number, number]; side: Side } | null; gates: { boxes: Box[]; move: Move }[]; curtains: Box[]; plants: { x: number; z: number; size: number; tree: boolean; flower?: boolean; round?: boolean }[]; blocks: Box[]; lamps: [number, number, number][]; tank: { at: [number, number, number]; r: number; h: number } | null }
 
 /** The ground floor stands on a plinth of 450 mm, as in the rules. Heights here are measured from the ground floor. */
 export const GROUND = -0.45;
@@ -64,26 +66,37 @@ export function buildExterior(view: View): Exterior {
     if (f === roof - 1) for (const x of boxes.slice(from)) x.floor = roof;                                 // seen with the terrace, not with the rooms under it
   };
 
+  // the open sides of balconies and of a sit-out, and everything else that is not wall in an outer wall
+  const look = interior?.finish.look ?? "modern", rails = plan.walls.filter((w) => w.rail), flush = (o: { rect: number[]; floor: number }, s: Side) => { const r = drawing.footprints[o.floor]; return !!r && Math.abs(({ N: o.rect[1] + o.rect[3], S: o.rect[1], E: o.rect[0] + o.rect[2], W: o.rect[0] })[s] - face(r, s)) < 0.02; };
+  const gaps = (s: Side, f: number) => [...drawing.openings.filter((o) => o.floor === f && walls.get(o.id) === s && flush(o, s)).map((o) => ({ at: span(o.rect, s), low: o.sill, high: o.sill + o.height })),
+    ...rails.filter((w) => w.floor === f && (w.along === "x") === flat(s) && flush({ rect: [w.x, w.y, w.w, w.h], floor: f }, s)).map((w) => ({ at: span([w.x, w.y, w.w, w.h], s), low: 0, high: FH - 0.12 }))];
+  /** The house as seen from the wall of an opening: a window in a balcony lies further in than the front of the house. */
+  const behind = (o: { rect: number[]; floor: number }, s: Side): number[] | null => {
+    const r = drawing.footprints[o.floor], [x, y, w, h] = o.rect;
+    if (!r || flush(o, s)) return r ?? null;
+    return { N: [r[0], r[1], r[2], y + h - r[1]], S: [r[0], y, r[2], r[1] + r[3] - y], E: [r[0], r[1], x + w - r[0], r[3]], W: [x, r[1], r[0] + r[2] - x, r[3]] }[s];
+  };
+
   // a clad strip round the front door, from the ground to above the roof edge
-  const main = plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? null, top = plan.floors - 1, front = drawing.footprints[0], last = drawing.footprints[top];
+  const main = plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? plan.doors.find((d) => !d.to && d.kind === "open" && d.wall === road) ?? null, top = plan.floors - 1, front = drawing.footprints[0], last = drawing.footprints[top];
   const doorway = main && drawing.openings.find((o) => o.id === main.id);
   let strip: Span | null = null, tower = false;
   const lamps: Exterior["lamps"] = [];
-  if (doorway && front && last && room(front, road) > 0.5 && Math.abs(face(front, road) - face(last, road)) < 0.01) {
+  if (doorway && main?.kind === "door" && ["modern", "tropical", "minimal"].includes(look) && front && last && room(front, road) > 0.5 && Math.abs(face(front, road) - face(last, road)) < 0.01) {
     const [a, b] = span(doorway.rect, road), [p, q] = span(last, road), far = q - b > a - p;
     strip = [Math.max(p, a - (far ? 0.45 : 1.15)), Math.min(q, b + (far ? 1.15 : 0.45))];
     for (let f = 0; f <= top; f++) {
-      const cuts = drawing.openings.filter((o) => o.floor === f && walls.get(o.id) === road);
-      for (const [s, e] of without(strip, cuts.map((o) => span(o.rect, road)))) beside(last, road, s, e, 0, 0.045, f ? 0 : GROUND, FH, f, "clad");
+      const cuts = gaps(road, f);
+      for (const [s, e] of without(strip, cuts.map((o) => o.at))) beside(last, road, s, e, 0, 0.045, f ? 0 : GROUND, FH, f, "clad");
       for (const o of cuts) {
-        const [s, e] = span(o.rect, road), from = Math.max(s, strip[0]), to = Math.min(e, strip[1]);
+        const [s, e] = o.at, from = Math.max(s, strip[0]), to = Math.min(e, strip[1]);
         if (to - from < 0.02) continue;
-        beside(last, road, from, to, 0, 0.045, o.sill + o.height, FH, f, "clad");
-        if (o.sill > 0) beside(last, road, from, to, 0, 0.045, f ? 0 : GROUND, o.sill, f, "clad");
+        beside(last, road, from, to, 0, 0.045, o.high, FH, f, "clad");
+        if (o.low > 0) beside(last, road, from, to, 0, 0.045, f ? 0 : GROUND, o.low, f, "clad");
       }
     }
     // the strip goes on above the roof edge, unless the stairs outside arrive there
-    tower = !(up && up.wall === road && up.arrive[0] < strip[1] + 0.05 && up.arrive[1] > strip[0] - 0.05);
+    tower = look === "modern" && !(up && up.wall === road && up.arrive[0] < strip[1] + 0.05 && up.arrive[1] > strip[0] - 0.05);
     if (tower) { beside(last, road, strip[0], strip[1], -0.23, 0.045, FH, FH + 1.75, top, "clad"); beside(last, road, strip[0] - 0.02, strip[1] + 0.02, -0.26, 0.07, FH + 1.75, FH + 1.81, top, "trim"); }
   }
   for (const p of interior?.points ?? []) if (p.kind === "porch") lamps.push([p.x - W / 2, p.floor * FH + p.z, D / 2 - p.y]);
@@ -104,7 +117,7 @@ export function buildExterior(view: View): Exterior {
     }
     for (const s of sides) {
       const out = room(r, s) > 0.1;
-      if (out) for (const [a, b] of without(span(r, s), s === road && strip ? [strip] : [])) { beside(r, s, a, b, 0, 0.035, FH - 0.14, FH + 0.02, f, "trim"); beside(r, s, a, b, 0, 0.018, FH - 0.24, FH - 0.14, f, "second"); }
+      if (out && (look === "modern" || look === "tropical")) for (const [a, b] of without(span(r, s), s === road && strip ? [strip] : [])) { beside(r, s, a, b, 0, 0.035, FH - 0.14, FH + 0.02, f, "trim"); beside(r, s, a, b, 0, 0.018, FH - 0.24, FH - 0.14, f, "second"); }
       if (f === roof) { beside(r, s, ...span(r, s), -EDGE, 0, FH + 0.002, FH + 0.12, f, "trim"); continue; }                  // the room over the stairs has only a low edge
       if (f === roof - 1 && terrace) continue;
       const covered: Span[] = above && Math.abs(face(above, s) - face(r, s)) < 0.01 ? [span(above, s)] : [];
@@ -118,15 +131,15 @@ export function buildExterior(view: View): Exterior {
 
   // sunshades over windows and outer doors, and a full frame round the windows in front
   for (const o of drawing.openings) {
-    const s = walls.get(o.id), r = drawing.footprints[o.floor];
-    if (!s || !r) continue;
+    const s = walls.get(o.id), r = s && behind(o, s), open = !!s && flush(o, s);
+    if (!s || !r || !["window", "door", "gate"].includes(o.kind)) continue;
     const out = Math.min(o.kind === "window" ? 0.45 : 0.75, room(r, s) - 0.1), [a, b] = span(o.rect, s), top = o.sill + o.height, [p, q] = span(r, s);
-    if (out > 0.2 && top + 0.1 < FH - 0.14) beside(r, s, Math.max(p, a - 0.15), Math.min(q, b + 0.15), 0, out, top + 0.03, top + 0.1, o.floor, "trim");
+    if (open && look !== "traditional" && (look !== "classic" || o.kind !== "window") && out > 0.2 && top + 0.1 < FH - 0.14) beside(r, s, Math.max(p, a - 0.15), Math.min(q, b + 0.15), 0, out, top + 0.03, top + 0.1, o.floor, "trim");
     if (o.kind === "window") {
       const wet = ["bathroom", "kitchen"].includes(plan.rooms.find((q) => q.id === o.room)?.type ?? "");
       const m = (b - a) * 0.2, high = o.sill + o.height;                                                   // curtains
       if (!wet) for (const [c, d] of [[a, a + m], [b - m, b]]) { beside(r, s, c, d, -0.295, -0.265, o.sill - 0.1, high + 0.05, o.floor, "white"); curtains.push(boxes.pop()!); }
-      if (s === road && out > 0.2 && a - 0.1 > p && b + 0.1 < q) {
+      if (open && look === "modern" && s === road && out > 0.2 && a - 0.1 > p && b + 0.1 < q) {
         for (const c of [a - 0.1, b + 0.04]) beside(r, s, c, c + 0.06, 0, out * 0.7, o.sill - 0.1, top + 0.03, o.floor, "trim");
         beside(r, s, a - 0.1, b + 0.1, 0, out * 0.7, o.sill - 0.16, o.sill - 0.1, o.floor, "trim");
       }
@@ -145,7 +158,7 @@ export function buildExterior(view: View): Exterior {
     boxes.push({ at: [x + (w + out("E") - out("W")) / 2 - W / 2, (GROUND - 0.004) / 2, D / 2 - y - (h + out("N") - out("S")) / 2], size: [w + out("E") + out("W"), -GROUND - 0.004, h + out("N") + out("S")], kind: "second", floor: 0 });
     for (const o of drawing.openings) {
       const s = walls.get(o.id), d = plan.doors.find((q) => q.id === o.id);
-      if (o.floor !== 0 || !s || d?.kind !== "door") continue;
+      if (o.floor !== 0 || !s || (d?.kind !== "door" && d?.kind !== "open")) continue;
       const [a, b] = span(o.rect, s), wide = o.id === main?.id ? 0.3 : 0.12, going = Math.min(0.3, Math.max(0.12, (room(front, s) - 0.02) / 2)), [p, q] = span(front, s), from = Math.max(p, a - wide), to = Math.min(q, b + wide);
       for (const [n, top] of [[2, -0.3], [1, -0.15]]) { beside(front, s, from, to, 0, going * n, GROUND, top, 0, "step"); if (o.id === main?.id) beside(front, s, from, to, going * n - 0.03, going * n + 0.012, top - 0.03, top + 0.002, 0, "trim"); }
       if (o.id === main?.id) beside(front, s, a + 0.1, b - 0.1, 0.01, going - 0.04, -0.15, -0.138, 0, "~cloth|#7a4a2c|1");                 // doormat
@@ -233,8 +246,10 @@ export function buildExterior(view: View): Exterior {
       const [x, y] = { N: [along, D - inwards], S: [along, inwards], E: [W - inwards, along], W: [inwards, along] }[road];
       plants.push({ x: x - W / 2, z: D / 2 - y, size, tree });
     };
+    // the garden as it is planned
+    if (drawing.plants.length) drawing.plants.forEach((p, i) => plants.push({ x: p.x - W / 2, z: D / 2 - p.y, size: p.r, tree: p.kind === "tree", flower: p.kind === "flower", round: i % 2 === 1 }));
     const clear = (at: number, r: number) => ways.every(([a, b]) => at + r < a || at - r > b) && gates.every(([a, b]) => at + r < a - 0.3 || at - r > b + 0.3);
-    if (gap > 1.4) {
+    if (gap > 1.4 && !drawing.plants.length) {
       const free = without([0.3, L - 0.3], [...ways, ...gates]).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0];
       if (free && gap > 1.8 && free[1] - free[0] > 1.2 && away(free[1] - 0.55, gap * 0.4, 0.5)) place(free[1] - 0.55, gap * 0.4, 1, true);
       for (let at = 0.5; at < L - 0.4; at += 0.62) if (clear(at, 0.28) && away(at, 0.48, 0.45)) place(at, 0.48, 0.34 + 0.06 * Math.sin(at * 7), false);
@@ -243,9 +258,16 @@ export function buildExterior(view: View): Exterior {
     }
   }
 
+  const green = garden(view), blocks = green.blocks;
+  shapes.push(...green.shapes); lamps.push(...green.lamps);
+  const ground = drawing.yard.filter((f) => !f.floor);
+  for (const f of ground) if (f.kind === "tree") plants.push({ x: f.rect[0] + f.rect[2] / 2 - W / 2, z: D / 2 - f.rect[1] - f.rect[3] / 2, size: 0.95, tree: true, round: true });
+  const over = (p: { x: number; z: number; size: number }) => ground.some(({ kind, rect: [x, y, w, h] }) => kind !== "tree" && p.x + W / 2 > x - p.size && p.x + W / 2 < x + w + p.size && D / 2 - p.z > y - p.size && D / 2 - p.z < y + h + p.size);
+  if (!drawing.plants.length) plants.splice(0, plants.length, ...plants.filter((p) => !over(p)));
+  character(view, { shapes, blocks, road, main: doorway ?? null, strip, beside, span, face, room, gaps });
   const at = interior?.tank, h = 1.15, r = interior ? Math.sqrt(interior.tank_litres / 1000 / (Math.PI * h)) : 0, floor = at && at[2] >= roof ? roof + 1 : roof;   // on the terrace, or on the room over the stairs
   const tank: Exterior["tank"] = at ? { at: [at[0] - W / 2, floor * FH + 0.3 + h / 2, D / 2 - at[1]], r, h } : null;
   if (at) for (const dx of [-0.6, 0.45]) boxes.push({ at: [at[0] + (dx + 0.075) * r * 1.2 - W / 2, floor * FH + 0.15, D / 2 - at[1]], size: [0.15, 0.3, r * 1.9], kind: "trim", floor: roof });
-  const named = dress(view, { boxes, shapes, beside, shape, span, room, walls, tank, road, main: main && doorway ? doorway : null });
-  return { boxes, shapes, treads, plate: named, gates: hung, curtains, plants, tank, lamps };
+  const named = dress(view, { boxes, shapes, beside, shape, span, room, walls, tank, road, behind, main: main?.kind === "door" && doorway ? doorway : null });
+  return { boxes, garden: green.shapes, shapes, treads, plate: named, gates: hung, curtains, plants, tank, lamps, blocks };
 }

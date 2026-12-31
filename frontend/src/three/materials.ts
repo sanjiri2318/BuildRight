@@ -4,7 +4,7 @@ import type { Box, Surface } from "./buildScene";
 
 /** Patterns that walls, floors and the outside can have. Tiles are drawn in their real size. */
 export type Pattern = "room" | "plaster" | "slats" | "brick" | "stone" | "grain" | "grass" | "paver" | "road" | "cloth" | "none" | "panels" | "leaves" | "stripes" | "geometry" | "ribs" | "large"
-  | "vitrified" | "marble" | "granite" | "planks" | "terracotta" | "athangudi" | "checks" | "kota" | "antiskid" | "small" | "wide" | "widemarble" | "slate" | "subway" | "mosaic" | "cement" | "rug" | "art";
+  | "vitrified" | "marble" | "granite" | "planks" | "terracotta" | "athangudi" | "checks" | "kota" | "antiskid" | "small" | "wide" | "widemarble" | "slate" | "subway" | "mosaic" | "cement" | "rug" | "art" | "roof";
 /** A surface with a pattern and a colour of its own, written as a kind of box. */
 export const surface = (pattern: Pattern, colour: string, rough: number): Surface => `~${pattern}|${colour}|${rough}`;
 
@@ -66,6 +66,7 @@ const PATTERN: Record<Pattern, string> = {
     + " float in_=1.-smoothstep(half_-e*.5,half_+e*.5,abs(f.x)); vec3 deep=c*vec3(.55,.66,.6); vec3 leaf=mix(deep,deep*1.22,step(0.,f.x)); leaf=mix(leaf,c*1.05,1.-smoothstep(.008,.008+e,abs(f.x))); c=mix(c*1.02,leaf,in_*step(abs(f.y),.46));",
   rug: "vec2 q=w/.16; vec2 f=abs(fract(q)-.5); float d=f.x+f.y; float e=fwidth(q.x)*1.5; c=mix(c,c*.62,smoothstep(.3-e,.3+e,d)*(1.-smoothstep(.42-e,.42+e,d))); c=mix(c,c*1.25,1.-smoothstep(.12-e,.12+e,d)); c*=.86+.2*ns(p*150.);",
   art: "float h=fract(p.y*.37)*9.; float a=ns(vec3(u*3.,1.,7.))*.35, y=mod(p.y,FLOOR)-1.35; vec3 sky=mix(vec3(.93,.86,.74),c,clamp(y*1.1,0.,.6)); float r1=.3+a*.5+.1*sin(u*5.), r2=.18+.12*sin(u*4.+1.7)+.08*ns(vec3(u*7.,3.,1.)); vec3 q=sky; q=mix(q,c*.85,1.-smoothstep(r1,r1+.01,y)); q=mix(q,c*.4,1.-smoothstep(r2,r2+.008,y)); float s=length(vec2(fract(u*1.6)-.5,(y-.42)*1.6)); q=mix(q,vec3(.9,.42,.13),1.-smoothstep(.055,.065,s)); c=q*(.93+.1*ns(p*60.));",
+  roof: "float t=u/.21+.5*mod(floor(p.y/.1),2.)*0.; float k=fract(t); c*=.5+.62*sin(k*3.14159); float r=p.y/.1; c*=.72+.36*fract(r); c*=.84+.28*h3(vec3(floor(t),floor(r),3.)); c*=.92+.14*ns(p*30.);",
   road: "c *= .84+.14*ns(p*.8)+.22*ns(p*75.);",
   cloth: "c *= .9+.12*ns(p*140.)+.05*ns(p*9.);",
 };
@@ -112,6 +113,8 @@ export function material(kind: Kind, finish: Finish, evening: boolean, hidePilla
   if (kind === "glass") return new MeshPhysicalMaterial({ color: evening ? "#ffd9a0" : "#5f8fa3", transparent: true, opacity: evening ? 0.72 : 0.42, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02,
     envMapIntensity: 1.6, emissive: new Color("#ffb95e"), emissiveIntensity: evening ? 0.85 : 0, side: DoubleSide });
   if (kind === "rail") return new MeshPhysicalMaterial({ color: "#a9cfd8", transparent: true, opacity: 0.28, roughness: 0.02, clearcoat: 1, envMapIntensity: 1.8, side: DoubleSide });
+  if (kind === "water") return new MeshPhysicalMaterial({ color: "#3f8f9c", transparent: true, opacity: 0.74, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 });
+  if (kind === "spray") return new MeshStandardMaterial({ color: "#e9f6fb", transparent: true, opacity: 0.7, roughness: 0.1 });
   if (kind === "lamp") return new MeshStandardMaterial({ color: "#fff3d6", emissive: "#ffc46b", emissiveIntensity: evening ? 3 : 0.35 });
   if (kind === "glow") return new MeshStandardMaterial({ color: "#fffaf0", emissive: "#ffe2b0", emissiveIntensity: evening ? 2.6 : 0.9 });
   if (kind === "shade") return new MeshStandardMaterial({ color: "#f6e3c0", emissive: "#ffb964", emissiveIntensity: evening ? 0.9 : 0.12, side: DoubleSide, roughness: 0.9 });

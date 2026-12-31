@@ -40,6 +40,13 @@ USUAL: dict[str, tuple[str, ...]] = {
     "bathroom": ("toilet", "shower", "basin"), "pooja": ("altar",), "parking": ("car",),
 }
 
+# Things that stand inside the house because the user asked for them: sizes to try (w, d), height, free floor in front, distance from the wall
+STANDING: dict[str, tuple[tuple[tuple[int, int], ...], int, int, int]] = {
+    "statue": (((750, 650), (550, 500), (420, 380)), 1500, 550, 0), "swing": (((1500, 650), (1200, 600)), 2300, 600, 450),
+    "plant": (((450, 450), (350, 350)), 1200, 300, 0), "fountain": (((800, 550), (600, 450)), 1300, 450, 0),
+}
+STATUES = ("buddha", "saibaba", "ganesha", "krishna", "lakshmi", "murugan", "shiva", "saraswati", "perumal", "amman", "jesus", "mary", "angel", "elephant", "lion", "horse", "figure")
+
 MATTRESS = {"single": 915, "double": 1220, "queen": 1525, "king": 1830}     # width; every one is 1980 long
 FRAME = 35                                                                  # bed frame on each side
 BED = {k: (w + 2 * FRAME, 1980 + 2 * FRAME) for k, w in MATTRESS.items()}
@@ -123,6 +130,12 @@ def art(kind: str, style: str, w: int, d: int, more: dict) -> list[tuple]:
             out += [("circle", w // 2, d - 90, 80)]                        # the spare wheel
         if style == "jeep":
             out += [("rect", u, front + 700, u + 480, front + 1250) for u in (260, w - 740)]
+    elif kind == "statue":
+        out += [("ellipse", w // 2, d // 2, w * 3 // 10, d * 3 // 10), ("circle", w // 2, d * 2 // 5, min(w, d) // 9)]
+    elif kind == "swing":
+        out += [("line", 0, d // 3, w, d // 3), ("circle", 60, 60, 35), ("circle", w - 60, 60, 35), ("circle", 60, d - 60, 35), ("circle", w - 60, d - 60, 35)]
+    elif kind in ("plant", "fountain"):
+        out = [("ellipse", w // 2, d // 2, w // 2, d // 2), ("ellipse", w // 2, d // 2, w // 4, d // 4), ("circle", w // 2, d // 2, 40)]
     elif kind in ("bedside", "coffee"):
         out += [("circle", w // 2, d // 2, 90)] if kind == "bedside" else []
     return out
@@ -163,6 +176,12 @@ def parts(kind: str, style: str, w: int, d: int, h: int, more: dict) -> list[tup
         return [(0, 0, w, d, 0, 450, WOOD), (0, 0, side, d - 80, 450, h, WOOD), (w - side, 0, w, d - 80, 450, h, WOOD), (side, 0, w - side, 25, 450, h, DARK), screen]
     if kind == "coffee":
         return [(0, 0, w, d, 370, 420, WOOD), (60, 60, w - 60, d - 60, 0, 370, DARK)]
+    if kind == "statue":
+        return [(0, 0, w, d, 0, 550, STONE), (w // 5, d // 5, w - w // 5, d - d // 5, 550, h, WHITE)]
+    if kind == "swing":
+        return [(0, 0, w, d, 420, 470, WOOD), (0, 0, w, 40, 470, 900, WOOD)]
+    if kind in ("plant", "fountain"):
+        return [(w // 4, d // 4, w - w // 4, d - d // 4, 0, 400, STONE)]
     if kind == "bedside":
         return [(0, 0, w, d, 60, 550, WOOD), (w // 2 - 60, 90, w // 2 + 60, 210, 550, 850, BRASS)]
     if kind in ("study", "dresser"):

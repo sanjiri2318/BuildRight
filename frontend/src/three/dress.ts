@@ -11,11 +11,11 @@ interface Tools {
   boxes: Box[]; shapes: Exterior["shapes"]; tank: Exterior["tank"]; road: Side; main: Opening | null; walls: Map<string, Side>;
   beside: (r: number[], side: Side, from: number, to: number, a: number, b: number, low: number, high: number, floor: number, kind: Box["kind"]) => void;
   shape: (kind: Box["kind"], g: BufferGeometry, x: number, y: number, low: number, floor?: number) => void;
-  span: (r: number[], s: Side) => Span; room: (r: number[], s: Side) => number;
+  span: (r: number[], s: Side) => Span; room: (r: number[], s: Side) => number; behind: (o: Opening, s: Side) => number[] | null;
 }
 
 /** Small things on the outside of the house, only for looks: window grills, AC units, rainwater pipes, a name plate, and a pergola, planters and seats on the terrace. */
-export function dress(view: View, { boxes, shape, beside, span, room, walls, tank, road, main }: Tools): Exterior["plate"] {
+export function dress(view: View, { boxes, shape, beside, span, room, behind, walls, tank, road, main }: Tools): Exterior["plate"] {
   const { plan, drawing, interior: fit } = view, FH = drawing.floor_height, W = plan.plot.width_m, D = plan.plot.depth_m, roof = plan.floors, terrace = plan.terrace, up = terrace?.outside;
   const flat = (s: Side) => s === "N" || s === "S", way: Record<Side, [number, number]> = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] }, turn: Record<Side, number> = { N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2 };
   const point = (r: number[], s: Side, u: number, out: number): [number, number] => (flat(s) ? [u, s === "N" ? r[1] + r[3] + out : r[1] - out] : [s === "E" ? r[0] + r[2] + out : r[0] - out, u]);
@@ -25,7 +25,7 @@ export function dress(view: View, { boxes, shape, beside, span, room, walls, tan
 
   // grills in the windows
   for (const o of drawing.openings) {
-    const s = walls.get(o.id), r = drawing.footprints[o.floor];
+    const s = walls.get(o.id), r = s && behind(o, s);
     if (o.kind !== "window" || !s || !r) continue;
     const [a, b] = span(o.rect, s), n = Math.max(2, Math.round((b - a) / 0.13)), high = o.sill + o.height;
     for (let i = 1; i < n; i++) beside(r, s, a + ((b - a) * i) / n - 0.006, a + ((b - a) * i) / n + 0.006, -0.05, -0.038, o.sill, high, o.floor, "iron");
@@ -71,6 +71,7 @@ export function dress(view: View, { boxes, shape, beside, span, room, walls, tan
     if (head) busy.push([head[0] - 0.05, head[1] - 0.05, head[0] + head[2] + 0.05, head[1] + head[3] + 0.05]);
     for (const o of drawing.openings) if (o.floor === roof) busy.push([o.rect[0] - 1, o.rect[1] - 1, o.rect[0] + o.rect[2] + 1, o.rect[1] + o.rect[3] + 1]);
     if (tank && tank.at[1] < roof * FH + 2) busy.push([tank.at[0] + W / 2 - tank.r - 0.4, D / 2 - tank.at[2] - tank.r - 0.4, tank.at[0] + W / 2 + tank.r + 0.4, D / 2 - tank.at[2] + tank.r + 0.4]);
+    for (const { floor, rect: [x, y, w, h] } of drawing.yard) if (floor) busy.push([x - 0.35, y - 0.35, x + w + 0.35, y + h + 0.35]);
     if (up) { const [a, b] = up.arrive, whole = [terrace.x, terrace.y, terrace.w, terrace.h], [p, q] = point(whole, up.wall, a, 0), [s, t] = point(whole, up.wall, b, -1.2); busy.push([Math.min(p, s) - 0.3, Math.min(q, t) - 0.3, Math.max(p, s) + 0.3, Math.max(q, t) + 0.3]); }
     const free = (a: number, b: number, c: number, d: number) => a >= x0 - 0.01 && b >= y0 - 0.01 && c <= x1 + 0.01 && d <= y1 + 0.01 && !busy.some(([p, q, r, s]) => a < r && c > p && b < s && d > q);
     let done = false;

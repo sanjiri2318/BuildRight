@@ -1,6 +1,8 @@
 import { type BufferGeometry, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { Board, Item, Rect, Room, Side, View } from "../api/types";
 import { type Box, SLAB } from "./buildScene";
+import { fountain, hanging, potted, statue } from "./garden";
+import { deity, glassDoors, gopuram, handrails, temples } from "./temple";
 import { block, drape, pipe, plate, rod, skin, soft, turned } from "./shapes";
 
 /** One shape with its material, already in its place. Items keep the size and place they have on the plan. */
@@ -226,7 +228,7 @@ function fridge(put: Put, id: string, w: number, d: number, h: number) {
   }));
 }
 
-function altar(put: Put, w: number, d: number, h: number) {
+function altar(put: Put, w: number, d: number, h: number, temple = 0) {
   put("wood", block(w, 0.72, d - 0.03, 0.012), w / 2, (d - 0.03) / 2, 0); put("wood", block(w + 0.02, 0.035, d + 0.01, 0.014, 2), w / 2, d / 2, 0.715);
   for (const k of [0, 1]) { put("pale2", block(w / 2 - 0.05, 0.56, 0.018, 0.006), w * (0.25 + k * 0.5), d - 0.024, 0.08); put("wood", block(w / 2 - 0.15, 0.42, 0.014, 0.006), w * (0.25 + k * 0.5), d - 0.014, 0.15);
     put("brass", soft(0.022, 0.022, 0.022, 1, 1, 10), w / 2 + (k ? 0.05 : -0.05), d + 0.002, 0.4); }
@@ -235,6 +237,12 @@ function altar(put: Put, w: number, d: number, h: number) {
   put("pale2", block(w - 0.06, top - 0.75, 0.018, 0.004), w / 2, 0.012, 0.75);
   const arch: [number, number][] = [[-w / 2 + 0.05, 0], ...Array.from({ length: 13 }, (_, k): [number, number] => { const a = Math.PI - (k / 12) * Math.PI; return [Math.cos(a) * (w / 2 - 0.09), 0.02 + Math.sin(a) * 0.12]; }), [w / 2 - 0.05, 0], [w / 2 - 0.05, 0.17], [-w / 2 + 0.05, 0.17]];
   put("wood", plate(arch, 0.02, 0.003), w / 2, d - 0.055, top - 0.15);
+  if (temple) {                                                                                          // the tower over the shrine goes up to the ceiling
+    gopuram((kind, g, u, y, v) => put(kind, g, w / 2 + u, v + 0.01, y), w * 0.98, d * 0.92, top + 0.02, temple, 4);
+    for (const m of deity()) put(m.kind, m.shape, w / 2, d * 0.36, 0.75);
+    for (const u of [0.2, 0.8]) { put("brass", turned([[0.05, 0], [0.055, 0.012], [0.02, 0.03], [0.01, 0.2], [0.045, 0.22], [0.05, 0.235], [0, 0.23]], 16), w * u, d * 0.72, 0.75); put("glow", soft(0.014, 0.04, 0.014, 1, 1, 8), w * u, d * 0.72, 0.985); }
+    return;
+  }
   [[1.03, 0.045], [0.82, 0.045], [0.6, 0.04], [0.38, 0.035]].forEach(([k, n], j, all) => put("wood", block(w * k, n, d * k, 0.012, 2), w / 2, d / 2, top + all.slice(0, j).reduce((s, a) => s + a[1], 0)));
   put("brass", turned([[0.05, 0], [0.055, 0.02], [0.02, 0.05], [0.012, 0.09], [0, 0.11]], 18), w / 2, d / 2, h - 0.005);
   // brass lamp with a flame
@@ -446,7 +454,11 @@ export function buildReal(view: View): Real {
     else if (i.kind === "basin") put.as({ use: `tap:${i.id}` }, () => { basin(put, w, d); const [x, z] = put.spot(w / 2, 0.195); water.push({ item: i.id, at: [x, i.floor * FH + 0.7, z], h: 0.27, wide: 0.007, floor: i.floor }); });
     else if (i.kind === "shower") put.as({ use: `tap:${i.id}` }, () => { shower(put, w, d); const [x, z] = put.spot(w / 2, 0.3); water.push({ item: i.id, at: [x, i.floor * FH + 0.02, z], h: 2.04, wide: 0.1, floor: i.floor }); });
     else if (i.kind === "fridge") fridge(put, i.id, w, d, i.h);
-    else if (i.kind === "altar") altar(put, w, d, i.h);
+    else if (i.kind === "altar") altar(put, w, d, i.h, room?.style?.look === "temple" ? Math.min(H, fit?.ceilings.find((c) => c.room === i.room)?.clear ?? H) - 0.04 : 0);
+    else if (["statue", "swing", "plant", "fountain"].includes(i.kind)) {
+      const top = Math.min(H, fit?.ceilings.find((c) => c.room === i.room && c.style === "full")?.clear ?? H);
+      for (const m of i.kind === "statue" ? statue(i.style, w, d, i.h, 0.36) : i.kind === "swing" ? hanging(w, d, top) : i.kind === "plant" ? potted(Math.min(w, d) / 2, i.h) : fountain(Math.min(w, d) / 2, i.h)) put(m.kind, m.shape, w / 2, d / 2, 0);
+    }
     else if (!smaller(put, i, w, d, i.h)) for (const [x0, y0, x1, y1, low, high, kind] of i.parts) add(kind as Box["kind"], block(x1 - x0, high - low, y1 - y0), new Matrix4().makeTranslation((x0 + x1) / 2 - W / 2, low, D / 2 - (y0 + y1) / 2));
   }
   const spot = (x: number, y: number): Rect => [x, y, 0, 0];
@@ -519,6 +531,7 @@ export function buildReal(view: View): Real {
       put.as({ move: { id: p.id, how: "spin", at: centre, by: 1, along: [ix - ox, iz - oz] } }, () => { for (let k = 0; k < 5; k++) put("steel", soft(0.06, 0.004, 0.09, 0.5, 0.9, 10).rotateZ(0.35).translate(0, 0.012, 0.065).rotateY((k / 5) * 6.283), 0, 0, p.z, [Math.PI / 2, 0, 0]); });
     } else if (p.kind.startsWith("socket") && p.wall && !fit!.boards.some((b) => b.kind !== "panel" && b.floor === p.floor && Math.hypot(b.x - p.x, b.y - p.y) < 0.02)) { put("ceramic", block(0.088, 0.088, 0.011, 0.008, 2), 0, 0.006, p.z - 0.044); socket(put, 0, p.z); }
   }
+  temples(view, out); handrails(view, out); glassDoors(view, out);
   return { pieces: out, screens, water };
 }
 

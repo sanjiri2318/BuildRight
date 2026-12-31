@@ -205,7 +205,7 @@ def quantities(plan: Plan, d: Design) -> list[tuple[str, str, float, str]]:
         out.append(("openings", f"window|{size[0]} × {size[1]} mm", n, "nos"))
     high = CLEAR / 1000
     for outer in (True, False):
-        gross = sum(w.w * w.h for w in plan.walls if w.outer == outer) * high
+        gross = sum(w.w * w.h for w in plan.walls if w.outer == outer and not w.rail) * high
         thick = 0.23 if outer else 0.115
         holes = sum(o.width * o.height for o in [*plan.doors, *plan.windows] if (o in plan.windows or o.to is None) == outer) * thick
         out.append(("walls", "wall230" if outer else "wall115", round(gross - holes, 2), "m3"))

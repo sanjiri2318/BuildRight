@@ -43,6 +43,20 @@ class Frame:
             self.x, self.y, self.w, self.h = self.x + back * (self.road == "E"), self.y, self.w - back, self.h - side
         self.width, self.depth = (self.w, self.h) if self.road in "NS" else (self.h, self.w)
 
+    def shift(self, along: int, inwards: int) -> None:
+        """Move the house away from the start of the zone, along the road and away from it."""
+        if self.road in "NS":
+            self.x += along
+            self.y, self.h = (self.y + inwards, self.h) if self.road == "S" else (self.y, self.h - inwards)
+        else:
+            self.y += along
+            self.x, self.w = (self.x + inwards, self.w) if self.road == "W" else (self.x, self.w - inwards)
+
+    @property
+    def left_first(self) -> bool:
+        """Whether u starts on the left of a person who comes in from the road."""
+        return self.road in "SE"
+
     def on_road(self, box: Rect, wall: int) -> bool:
         """Is this room against the front wall?"""
         return box[1] == wall if self.back is None else box[1] + box[3] == self.back - wall
@@ -61,3 +75,9 @@ class Frame:
     def along(self, axis: str) -> str:
         """Plot axis for a frame axis ('u' or 'v')."""
         return "x" if (axis == "u") == (self.road in "NS") else "y"
+
+
+def seen_from(road: str, side: str) -> str:
+    """A compass side as people see it when they come in from the road."""
+    left = {"S": "W", "N": "E", "W": "N", "E": "S"}[road]
+    return {road: "front", OPPOSITE[road]: "back", left: "left", OPPOSITE[left]: "right"}[side]

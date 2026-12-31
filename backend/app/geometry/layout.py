@@ -34,7 +34,10 @@ NEEDS_AIR = {"hall", "bedroom", "dining", "kitchen", "bathroom"}
 THROUGH = {"hall": 1, "passage": 1, "stair": 2, "dining": 3, "kitchen": 50, "parking": 400, "pooja": 400,
            "bedroom": 400, "bathroom": 900}      # cost of walking through a room, the higher the less it should happen
 
-CLOSED = {"store", "utility", "balcony"}      # drawn as rooms of their own, so nobody walks through them
+# rooms that are passages with a use of their own: (minimum, usual) sizes, along the road and away from it
+USES = {"balcony": ((1200, 1500),) * 2, "dressing": ((1500, 2100),) * 2, "store": ((1200, 1800),) * 2, "utility": ((1200, 1800),) * 2,
+        "sitout": ((1800, 3000), (1500, 2100))}
+CLOSED = {"store", "utility", "balcony", "dressing"}      # drawn as rooms of their own, so nobody walks through them
 
 
 class NoFit(Exception):
@@ -59,6 +62,7 @@ class Node:
 class Sizer:
     def __init__(self, along_x: bool, pinned: str | None, dining: bool = False, flip: bool = False, stair: tuple[int, bool] | None = None):
         self.along_x, self.pinned, self.dining = along_x, pinned, dining
+        self.uses = False                     # whether a passage with a use has the size for it
         self.flip = flip                      # v is measured from the back of the house, so the stairs are at the back
         self.stair_depth, self.far = stair or (None, None)    # set for upper floors, so the stairs line up
 
@@ -86,7 +90,7 @@ class Sizer:
 
     def _limits(self, n: Node, axis: str) -> tuple[int, int, int | None]:
         if n.room:
-            lo, usual = SIZES[n.room.type][0 if axis == "u" else 1]
+            lo, usual = USES.get(n.room.style.get("use"), SIZES[n.room.type])[0 if axis == "u" else 1] if self.uses else SIZES[n.room.type][0 if axis == "u" else 1]
             if n.room.type == "kitchen":
                 lo = max(lo, self.least(n.room)[1])
             if axis == "v" and n.box[2]:      # widths are settled first, so the depth can make up the legal area
@@ -239,7 +243,10 @@ def connect(nodes: list[Node], root: int, pairs: list, far: bool = False, drawn:
             step = 400 if a.style.get("use") in CLOSED else THROUGH[a.type]
             if a.type == "kitchen" and b.type in ("bedroom", "passage", "stair"):
                 step += 300
-            if a.type == b.type == "bathroom":
+            own = b.type == "passage" and b.attached_to or b.type == "bathroom" and a.style.get("use") == "dressing" and a.attached_to
+            if own:                           # a dressing corner or balcony opens from its bedroom, and a bathroom may open from the dressing corner
+                step = 1 if own == (a.id if b.type == "passage" else b.attached_to) else 5000
+            elif a.type == b.type == "bathroom":
                 pass
             elif b.type == "bathroom" and a.type == "bedroom" and not b.attached_to:
                 step = 60
@@ -544,13 +551,13 @@ def solve(plan: Plan, pinned: str | None = None, keep: tuple[int, int] = (0, 0))
     return frame, best[1], best[2]
 
 
-def no_space(plan: Plan) -> OpError:
+def no_space(plan: Plan, look: bool = True) -> OpError:
     f = Frame(plan.plot, plan.floors)
     if plan.drawn and plan.floors > 1:
         return OpError("Not enough space. The floors do not fit over each other with the stairs in the same place. Try smaller or fewer rooms.")
-    if not plan.drawn and any(r.floor for r in plan.rooms):
+    if look and not plan.drawn and any(r.floor for r in plan.rooms):
         ground = plan.model_copy(deep=True)
-        ground.rooms = [r for r in ground.rooms if not r.floor or r.type == "stair"]
+        ground.rooms = [r for r in ground.rooms if (not r.floor or r.type == "stair") and r.type in BAND]           # a store or a dressing corner takes little
         try:
             solve(ground)
             return OpError("The upper floor does not fit over the ground floor. Add more rooms on the ground floor first, "

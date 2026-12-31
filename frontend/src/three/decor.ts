@@ -21,7 +21,7 @@ export function decorate(view: View): Piece[] {
     const taken: Record<string, Span[]> = { N: [], S: [], E: [], W: [] };
     /** Free stretches of a wall between two heights, away from its ends. */
     const free = (s: Side, low: number, high: number, deep = 0.25): Span[] => {
-      const wall = plan.walls.some((w) => w.floor === r.floor && (w.along === "x") === flat(s) && Math.abs({ N: w.y - r.y - r.h, S: r.y - w.y - w.h, E: w.x - r.x - r.w, W: r.x - w.x - w.w }[s]) < 0.02);
+      const wall = plan.walls.some((w) => !w.rail && w.floor === r.floor && (w.along === "x") === flat(s) && Math.abs({ N: w.y - r.y - r.h, S: r.y - w.y - w.h, E: w.x - r.x - r.w, W: r.x - w.x - w.w }[s]) < 0.02);
       if (!wall) return [];
       const cuts: Span[] = [...taken[s]], wide = ([a, b]: Span, e: number): Span => [a - e, b + e];
       for (const o of drawing.openings) if (o.floor === r.floor && edge(s, o.rect) < 0.02 && edge(s, o.rect) > -0.35 && o.sill < high && o.sill + o.height > low) cuts.push(wide(span(s, o.rect), o.kind === "window" ? 0.35 : 0.12));
@@ -53,6 +53,19 @@ export function decorate(view: View): Piece[] {
     };
     const books = (p: ReturnType<typeof put>, u: number, v: number, y: number, many: number, k: number) => { let at = u; for (let j = 0; j < many; j++) { const w = 0.022 + 0.008 * ((j * 7 + k) % 3), h = 0.18 + 0.02 * ((j * 5 + k) % 4); p((["cloth", "tail", "shade2", "accent", "dark", "pale2"] as Box["kind"][])[(j * 3 + k) % 6], block(w, h, 0.14, 0.003), at + w / 2, v, y); at += w + 0.002; } };
 
+    if (r.style?.use === "balcony" || r.style?.use === "sitout") {                                                              // plants at the ends, and two chairs where there is space
+      const e = 0.08, s = 0.4, seat = 0.62, spots = [[r.x + e, r.y + e], [r.x + r.w - e - s, r.y + e], [r.x + e, r.y + r.h - e - s], [r.x + r.w - e - s, r.y + r.h - e - s]].filter(([x, y]) => open(x, y, s, s));
+      spots.slice(0, Math.min(3, Math.floor((r.w * r.h) / 1.6))).forEach(([x, y], k) => pot(x + s / 2, y + s / 2, 0.75 + 0.12 * (k % 2)));
+      const across = r.h > r.w, mid = across ? r.y + r.h / 2 : r.x + r.w / 2;
+      if (Math.min(r.w, r.h) > 1.15 && Math.max(r.w, r.h) > 2.6) for (const k of [-1, 1]) {
+        const at = mid + k * 0.75 - seat / 2, back = [0.1, (across ? r.w : r.h) - 0.1 - seat].map((n): [number, number] => (across ? [r.x + n, at] : [at, r.y + n])).find(([x, y]) => open(x, y, seat, seat));
+        if (!back) continue;
+        const p = against(add, [back[0], back[1], seat, seat], "S", W, D), turn = across ? (k > 0 ? 0 : Math.PI) : k > 0 ? -Math.PI / 2 : Math.PI / 2, part = (kind: Box["kind"], g: ReturnType<typeof block>) => p(kind, g.rotateY(turn), seat / 2, seat / 2, 0);
+        part("wood", block(0.56, 0.05, 0.54, 0.015).translate(0, 0.3, 0)); part("shade2", soft(0.54, 0.13, 0.52, 0.35, 0.25, 18).translate(0, 0.33, 0)); part("shade2", soft(0.54, 0.46, 0.12, 0.3, 0.25, 18).rotateX(-0.16).translate(0, 0.4, -0.24));
+        for (const a of [-1, 1]) { part("wood", block(0.05, 0.03, 0.54, 0.012).translate(a * 0.28, 0.54, 0)); for (const b of [-1, 1]) part("wood", rod(0.017, 0.54, 0.02, 8).translate(a * 0.28, 0, b * 0.23)); }
+      }
+      return;
+    }
     // a rug in the hall under the low table, and one beside the bed
     const low = items.find((i) => i.kind === "coffee") ?? (r.type === "hall" ? undefined : items.find((i) => i.kind === "bed"));
     if (low) {

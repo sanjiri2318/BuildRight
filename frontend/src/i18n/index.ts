@@ -10,6 +10,12 @@ const ROOMS: Record<Lang, Record<RoomType, string>> = {
   ta: { hall: "ஹால்", bedroom: "படுக்கையறை", kitchen: "சமையலறை", dining: "உணவறை", bathroom: "குளியலறை", parking: "கார் நிறுத்தம்", pooja: "பூஜை அறை", stair: "மாடிப்படி", passage: "நடைபாதை" },
 };
 
+/** What a room is used for, when that is more than its type. The server names rooms in the same way. */
+const USES: Record<Lang, Record<string, string>> = {
+  en: { balcony: "Balcony", dressing: "Dressing corner", store: "Store", utility: "Utility", sitout: "Sit-out", study: "Study", library: "Library", office: "Office", gym: "Gym", theatre: "Home theatre", lounge: "Family lounge", servant: "Helper's room", prayer: "Prayer room" },
+  ta: { balcony: "பால்கனி", dressing: "உடை மாற்றும் இடம்", store: "சேமிப்பு அறை", utility: "யூட்டிலிட்டி", sitout: "திண்ணை", study: "படிப்பு அறை", library: "நூலகம்", office: "அலுவலக அறை", gym: "உடற்பயிற்சி அறை", theatre: "ஹோம் தியேட்டர்", lounge: "குடும்ப ஹால்", servant: "உதவியாளர் அறை", prayer: "பிரார்த்தனை அறை" },
+};
+
 export const say = (lang: Lang, k: string) => TEXT[lang][k as Key] ?? k;
 export function useT() {
   const lang = useStore((s) => s.lang);
@@ -19,7 +25,12 @@ export const kindName = (t: RoomType, lang: Lang) => ROOMS[lang][t];
 export function roomName(plan: Plan, r: Room, lang: Lang): string {
   if (r.label) return r.label;
   if (r.id === "stair_roof") return lang === "en" ? "Stair room" : "படி அறை";
-  const same = plan.rooms.filter((q) => q.type === r.type).length;
+  const use = r.style?.use;
+  if (use) {
+    const all = plan.rooms.filter((q) => q.style?.use === use);
+    return (USES[lang][use] ?? use) + (all.length > 1 ? ` ${all.indexOf(r) + 1}` : "");
+  }
+  const same = plan.rooms.filter((q) => q.type === r.type && !q.style?.use).length;
   return ROOMS[lang][r.type] + (same > 1 && !r.auto ? ` ${r.id.split("_")[1]}` : "");
 }
 

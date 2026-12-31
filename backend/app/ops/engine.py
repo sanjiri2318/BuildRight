@@ -1,11 +1,11 @@
 """Applies operations. Every function works on a copy, so a failed operation changes nothing."""
 from pydantic import ValidationError
-from ..geometry import build, trace
+from ..geometry import build, compose, trace
 from ..geometry.layout import BAND
-from ..geometry.plot import OPPOSITE
+from ..geometry.plot import OPPOSITE, seen_from
 from ..schemas import operations as o
 from ..schemas.plan import FT, Door, OpError, Plan, Plot, Room, Window
-from . import fittings, house
+from . import features, fittings, house
 
 
 def to_m(v: float | None, unit: str) -> float | None:
@@ -28,12 +28,92 @@ def new_id(plan: Plan, kind: str) -> str:
     return f"{kind}_{n}"
 
 
+# What people call a room -> how it is planned: its type, what it is not furnished with, and what it gets
+OTHER = {"study": ("bedroom", ["bed", "bedside", "dresser"], ["study"]), "office": ("bedroom", ["bed", "bedside", "dresser"], ["study"]),
+         "library": ("bedroom", ["bed", "bedside", "dresser"], ["study"]), "gym": ("bedroom", ["bed", "bedside", "wardrobe"], []), "theatre": ("hall", [], []),
+         "servant": ("bedroom", ["bedside", "dresser"], []), "prayer": ("pooja", ["altar"], [])}
+PLAIN = ("balcony", "dressing", "store", "utility", "sitout")
+
+
+def new_room(plan: Plan, kind: str, floor: int, **more) -> Room:
+    """A room of any kind the chat knows, added to the plan."""
+    if kind in PLAIN:
+        r = Room(id=new_id(plan, "passage"), type="passage", floor=floor, style={"use": kind}, **more)
+    elif kind in OTHER:
+        base, without, extra = OTHER[kind]
+        r = Room(id=new_id(plan, base), type=base, floor=floor, style={"use": kind}, without=without, extra=extra, **more)
+    else:
+        r = Room(id=new_id(plan, kind), type=kind, floor=floor, **more)
+    plan.rooms.append(r)
+    return r
+
+
+def _belongs(plan: Plan, r: Room, p: o.AddRoom | o.ChangeRoom) -> None:
+    """The bathroom, dressing corner and balcony of a bedroom, and the look of a room."""
+    own = {q.style.get("use") or q.type: q for q in plan.rooms if q.attached_to == r.id}
+    if (p.own_bath or p.l_shape or p.balcony) and (r.type != "bedroom" or plan.drawn):
+        raise OpError("Only a bedroom can have its own bathroom, an L shape or a balcony." if not plan.drawn else "Change the drawing to add that.")
+    if (p.own_bath or p.l_shape) and "bathroom" not in own:
+        new_room(plan, "bathroom", r.floor, attached_to=r.id)
+    if p.l_shape and "dressing" not in own:
+        new_room(plan, "dressing", r.floor, attached_to=r.id)
+    if p.l_shape is False and "dressing" in own and isinstance(p, o.ChangeRoom):
+        plan.rooms.remove(own["dressing"])
+    if p.balcony and p.balcony != "none":
+        if r.floor == 0:
+            raise OpError("A balcony needs an upper floor. On the ground floor, ask for a sit-out.")
+        q = own.get("balcony") or new_room(plan, "balcony", r.floor, attached_to=r.id)
+        q.opposite = p.balcony == "opposite"
+    elif p.balcony == "none" and "balcony" in own:
+        plan.rooms.remove(own["balcony"])
+    if p.look:
+        if (r.type, p.look) not in (("pooja", "temple"), *(("stair", x) for x in ("wood", "stone", "steel", "glass"))):
+            raise OpError("I cannot draw that yet.")
+        for q in (s for s in plan.rooms if s.type == "stair") if r.type == "stair" else [r]:
+            q.style = {**q.style, "look": p.look}
+
+
+def change_room(plan: Plan, p: o.ChangeRoom):
+    r = room(plan, p.target)
+    if p.side:
+        if plan.drawn:
+            raise OpError("Change the drawing to add that.")
+        r.side = p.side
+    if p.open is not None:
+        if r.type not in ("kitchen", "stair"):
+            raise OpError("Only the kitchen or the stairs can be open to the hall.")
+        for q in (s for s in plan.rooms if s.type == "stair") if r.type == "stair" else [r]:
+            q.open = p.open
+    if p.wide is not None:
+        r.wide = p.wide
+    _belongs(plan, r, p)
+
+
+def new_design(plan: Plan, p: o.NewDesign):
+    if plan.drawn:
+        raise OpError("This house follows your drawing, so its rooms stay where they are. Change its colours on the Colours tab.")
+    if not plan.rooms:
+        raise OpError("Add rooms first, then I can show another design.")
+    plan.variant += 1
+    plan.scheme = {}
+    for r in plan.rooms:
+        r.band = None
+    fittings.dress(plan)
+
+
+def start_over(plan: Plan, p: o.StartOver):
+    fresh = Plan(plot=plan.plot, version=plan.version, variant=plan.variant)
+    for k in type(plan).model_fields:
+        setattr(plan, k, getattr(fresh, k))
+
+
 def _stairs(plan: Plan) -> None:
     """Every floor needs the stair when there is more than one."""
     if plan.floors > 1:
         for f in range(plan.floors):
             if not any(r.type == "stair" and r.floor == f and not r.auto for r in plan.rooms):
-                plan.rooms.append(Room(id=new_id(plan, "stair"), type="stair", floor=f))
+                like = next((r for r in plan.rooms if r.type == "stair"), None)
+                plan.rooms.append(Room(id=new_id(plan, "stair"), type="stair", floor=f, open=bool(like and like.open), style=dict(like.style) if like else {}))
 
 
 def set_plot(plan: Plan, p: o.SetPlot):
@@ -49,7 +129,7 @@ def set_terrace_stairs(plan: Plan, p: o.SetTerraceStairs):
 
 
 def add_room(plan: Plan, p: o.AddRoom):
-    if p.type == "stair" and plan.floors == 1 and p.floor == 0 and not any(r.type == "stair" for r in plan.rooms):
+    if p.type == "stair" and plan.floors == 1 and p.floor == 0 and not any(r.type == "stair" for r in plan.rooms) and not (p.look or p.open or p.side):
         plan.stairs = "inside"               # the only place they can lead is the terrace
         return
     if p.floor >= plan.floors:
@@ -60,15 +140,21 @@ def add_room(plan: Plan, p: o.AddRoom):
         raise OpError("Car parking has to be on the ground floor.")
     if p.type == "stair" and (p.count > 1 or any(r.type == "stair" and r.floor == p.floor for r in plan.rooms)):
         raise OpError("There is one staircase, and it is already in the plan." if p.count == 1 else "Only one staircase is supported.")
+    if p.type == "stair" and plan.floors == 1:
+        plan.stairs = "inside"
+    if p.type == "balcony" and not p.floor:
+        raise OpError("A balcony needs an upper floor. On the ground floor, ask for a sit-out.")
     near = room(plan, p.near) if p.near else None
     floor = room(plan, p.attached_to).floor if p.attached_to else p.floor
     if near and "floor" not in p.model_fields_set and p.type not in ("parking", "stair"):
         floor = near.floor
     pinned = None
     for i in range(p.count):
-        r = Room(id=new_id(plan, p.type), type=p.type, floor=floor, want_w=to_m(p.w, p.unit), want_h=to_m(p.h, p.unit),
-                 attached_to=p.attached_to if i == 0 else None, spaces=p.spaces if p.type == "parking" else 1)
-        plan.rooms.append(r)
+        r = new_room(plan, p.type, floor, want_w=to_m(p.w, p.unit), want_h=to_m(p.h, p.unit), label=p.label, side=p.side, near=p.beside, wide=p.wide,
+                     open=p.open, attached_to=p.attached_to if i == 0 else None, spaces=p.spaces if p.type == "parking" else 1)
+        if p.big:
+            r.style = {**r.style, "size": "big"}
+        _belongs(plan, r, p)
         if near and near.floor == floor and p.type not in ("parking", "stair"):
             _beside(plan, r, near)
         if p.w or p.h:
@@ -83,9 +169,12 @@ def remove_room(plan: Plan, p: o.RemoveRoom):
     if r.type == "stair":
         plan.stairs = "outside"
     plan.rooms.remove(r)
+    plan.rooms = [q for q in plan.rooms if not (q.attached_to == r.id and q.type == "passage")]
     for q in plan.rooms:
         if q.attached_to == r.id:
             q.attached_to = None
+        if q.near == r.id:
+            q.near = None
 
 
 def resize_room(plan: Plan, p: o.ResizeRoom):
@@ -134,6 +223,9 @@ def move_room(plan: Plan, p: o.MoveRoom):
         near = room(plan, p.near)
         if near is r or near.floor != r.floor:
             raise OpError("Choose another room on the same floor.")
+        if plan.scheme is not None:
+            r.near, r.side = near.id, None
+            return None
         return _beside(plan, r, near)
     if not plan.drawn:
         _fix_bands(plan, r.floor)
@@ -147,6 +239,9 @@ def move_room(plan: Plan, p: o.MoveRoom):
         return _swap(plan, r, hit)
     if plan.drawn:
         return trace.to_side(plan, r, p.side)
+    if plan.scheme is not None:
+        r.side, r.near = seen_from(plan.plot.road_sides[0], p.side), None
+        return None
     road = plan.plot.road_sides[0]
     if p.side in (road, OPPOSITE[road]):
         r.band = 0 if p.side == road else 2
@@ -164,6 +259,15 @@ def _swap(plan: Plan, a: Room, b: Room):
         raise OpError("The stairs and car parking cannot be moved.")
     if plan.drawn:
         return trace.swap(plan, a, b)
+    if plan.scheme:
+        a.side, b.side, a.near, b.near = b.side, a.side, None, None
+        names, floor = {a.id: b.id, b.id: a.id}, plan.scheme["floors"][a.floor]
+        if a.id not in floor["form"] or b.id not in floor["form"]:
+            raise OpError("Those two rooms cannot change places in this house. Try another design instead.")
+        for k in "LRMFB":
+            floor[k] = [names.get(i, i) for i in floor[k]]
+        plan.scheme["cost"] = 1e9            # keep exactly this order if it can be built
+        return None
     _fix_bands(plan, a.floor)
     i, j = plan.rooms.index(a), plan.rooms.index(b)
     plan.rooms[i], plan.rooms[j] = b, a
@@ -260,7 +364,7 @@ def use_drawing(plan: Plan, p: o.UseDrawing):
 
 
 HANDLERS = {f.__name__: f for f in (use_drawing, set_plot, add_room, remove_room, resize_room, move_room, swap_rooms, rename_room, add_door,
-                                    move_door, set_door_swing, add_window, set_floors, set_terrace_stairs)} | fittings.HANDLERS
+                                    move_door, set_door_swing, add_window, set_floors, set_terrace_stairs, change_room, new_design, start_over)} | fittings.HANDLERS | features.HANDLERS
 
 
 def parse(op: o.Operation) -> o.Params:
@@ -305,10 +409,17 @@ def _change(plan: Plan, op: o.Operation) -> Plan:
     new = plan.model_copy(deep=True)
     out = HANDLERS[op.op](new, parse(op))
     if op.op in fittings.HANDLERS:               # walls and doors stay as they are
+        features.settle(new)
+        return new
+    if op.op == "start_over":
+        return new
+    if op.op in features.HANDLERS and not (new.scheme or compose.wanted(new)):
+        features.settle(new)
         return new
     pinned, opening = out if isinstance(out, tuple) else (out, None)
     _stairs(new)
     build.rebuild(new, pinned)
+    features.settle(new)
     if opening:
         build.require_kept(new, opening)
     return new
@@ -321,7 +432,7 @@ def apply(plan: Plan, op: o.Operation) -> Plan:
     try:
         new = _apply(plan, op)
     except OpError as e:
-        if "Not enough space" not in str(e) or op.op not in ("resize_room", "add_room"):
+        if not ("Not enough space" in str(e) or plan.scheme and "does not fit" in str(e)) or op.op not in ("resize_room", "add_room"):
             raise
         new = _grow_one_way(plan, op)
         if new is None:
@@ -360,7 +471,7 @@ def apply_batch(plan: Plan, ops: list[o.Operation]) -> tuple[Plan, list[o.Operat
     planned as a whole, so that rooms are shared out between the floors.
     """
     done, failed = [], []
-    if not plan.rooms and sum(op.op == "add_room" for op in ops):
+    if (not plan.rooms or any(op.op == "start_over" for op in ops)) and sum(op.op == "add_room" for op in ops):
         start, rooms, ops = _new_house(ops)
         for op in start:
             try:
@@ -369,7 +480,9 @@ def apply_batch(plan: Plan, ops: list[o.Operation]) -> tuple[Plan, list[o.Operat
             except OpError as e:
                 failed.append((op, e))
         if rooms:
-            plan, built, left = house.plan_house(plan, rooms)
+            plan, built, left = house.plan_house(plan, rooms, [op for op in ops if op.op == "add_feature"],
+                                                  any(op.op == "set_floors" and op.params["floors"] == 1 for op in start))
+            ops = [op for op in ops if op not in built]
             done += built
             failed += left
     for op in ops:
@@ -383,8 +496,10 @@ def apply_batch(plan: Plan, ops: list[o.Operation]) -> tuple[Plan, list[o.Operat
 
 def _new_house(ops: list[o.Operation]):
     """Split the operations into plot and floor count, rooms without fixed sizes, and everything after that."""
-    start = [op for op in ops if op.op in ("set_plot", "set_floors", "set_terrace_stairs")]
-    rooms = [op for op in ops if op.op == "add_room" and not (op.params.get("w") or op.params.get("h"))]
+    start = [op for op in ops if op.op in ("start_over", "set_plot", "set_floors", "set_terrace_stairs", "set_garden")]
+    rooms = [op for op in ops if op.op == "add_room"]
+    if not house.has_wishes(rooms):           # a plain house gets the rooms with exact sizes after the rest
+        rooms = [op for op in rooms if not (op.params.get("w") or op.params.get("h"))]
     return start, rooms, [op for op in ops if op not in start and op not in rooms]
 
 

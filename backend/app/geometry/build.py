@@ -5,13 +5,14 @@ from collections.abc import Callable
 from functools import lru_cache
 from ..rules import values
 from ..schemas.plan import Column, Door, OpError, Plan, Room, Terrace, Wall, Window
-from . import layout, metrics, terrace, trace
+from . import compose, layout, metrics, terrace, trace
 from .layout import INNER, MARGIN, NEEDS_AIR, OUTER, Node, NoFit, leaves
 from .plot import OPPOSITE, Frame, mm
 
 COL_LONG, COL_SHORT = 300, 230                # drawn pillar size: 300 x 230 mm (12 x 9 in)
 COL_MIN_GAP, COL_MAX_SPAN = 1500, 4500
 DOOR_H, SILL, WINDOW_H = 2.1, 0.9, 1.2
+OPEN_H = 2.88                                 # an opening without a door goes up to the ceiling
 
 
 def m(v: int) -> float:
@@ -121,6 +122,14 @@ def rebuild(plan: Plan, pinned: str | None = None) -> None:
     for one floor, which take no space from the rooms, and the stairs of the house for more. Raises OpError when the rooms do not fit."""
     ways = [plan.stairs] if plan.stairs else ["inside"] if plan.floors > 1 else ["outside", None] if plan.drawn else ["outside", "inside", None]
     start, error, best = plan.model_copy(deep=True), None, None
+    if plan.floors == 1 and not plan.drawn and not plan.scheme and compose.wanted(plan):
+        first = start.model_copy(deep=True)       # the rooms first, so that every way to the terrace starts from the same house
+        first.rooms = [r for r in first.rooms if not r.auto and (r.type != "stair" or plan.stairs == "inside")]
+        try:
+            compose.solve(first, pinned)
+            start.scheme = first.scheme
+        except NoFit:                             # no way to the terrace makes more space
+            raise layout.no_space(plan, False) from None
 
     @lru_cache
     def usual() -> tuple[int, int]:
@@ -156,7 +165,7 @@ def rebuild(plan: Plan, pinned: str | None = None) -> None:
 
 
 def _take(plan: Plan, new: Plan) -> None:
-    for k in ("rooms", "doors", "windows", "walls", "columns", "terrace", "drawn", "links"):
+    for k in ("rooms", "doors", "windows", "walls", "columns", "terrace", "drawn", "links", "scheme"):
         setattr(plan, k, getattr(new, k))
 
 
@@ -182,11 +191,11 @@ def _with_steps(plan: Plan, pinned: str | None, usual: Callable[[], tuple[int, i
 def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int] = (0, 0), steps: bool = False) -> int:
     """Returns how many doors and windows are missing."""
     try:
-        frame, floors, _ = (trace if plan.drawn else layout).solve(plan, pinned, keep)
+        frame, floors, _ = (trace if plan.drawn else compose if compose.wanted(plan) else layout).solve(plan, pinned, keep)
     except NoFit:
         if any(keep):
             raise OpError("Not enough space.") from None
-        raise layout.no_space(plan) from None
+        raise layout.no_space(plan, plan.drawn or not compose.wanted(plan)) from None
     plan.terrace = None
     old_doors = {d.id: d for d in plan.doors}
     manual = [d for d in plan.doors if not d.auto]
@@ -222,6 +231,7 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
                 r.foot = ("S" if b == y else "N") if d == 1 else ("W" if a == x else "E")
             r.want_w = r.w if r.want_w is not None else None
             r.want_h = r.h if r.want_h is not None else None
+    _rails(plan)
     best = None
     ways = list(terrace.places(plan))[:40 if plan.drawn else 12] if steps else [None]
     if not ways:
@@ -255,6 +265,39 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
     return problems
 
 
+def balcony_of(plan: Plan, r: Room, wall: str) -> tuple[Room, float, float] | None:
+    """The balcony on the other side of a wall, with the stretch they share."""
+    return next(((q, lo, hi) for q, lo, hi in neighbours(plan, r, wall) if compose.use(q) == "balcony"), None) if plan.scheme else None
+
+
+def _rails(plan: Plan) -> None:
+    """The outer walls of a balcony are handrails, from corner to corner."""
+    if not plan.scheme:
+        return
+    out: list[Wall] = []
+    for w in plan.walls:
+        along = w.along == "x"
+        a, b = (w.x, w.x + w.w) if along else (w.y, w.y + w.h)
+        cuts = []
+        for r in plan.rooms if w.outer else ():
+            if r.floor != w.floor or compose.use(r) not in ("balcony", "sitout"):
+                continue
+            side = next((s for s in (("N", "S") if along else ("E", "W")) if abs({"N": w.y, "S": w.y + w.h, "E": w.x, "W": w.x + w.w}[s] - face(r, s)) < 5e-4), None)
+            if side:
+                lo = r.x if along else r.y
+                hi = lo + span(r, side)
+                lo, hi = (a if lo - a < 0.3 else lo), (b if b - hi < 0.3 else hi)
+                cuts.append((lo, hi))
+        at = a
+        for lo, hi in [*sorted(cuts), (b, b)]:
+            for p, q, rail in ((at, lo, False), (lo, hi, True)):
+                if q - p > 1e-6:
+                    size = {"x": p, "w": round(q - p, 3)} if along else {"y": p, "h": round(q - p, 3)}
+                    out.append(w.model_copy(update={**size, "rail": rail}) if cuts else w)
+            at = hi
+    plan.walls = out
+
+
 def _pillar_options(trees: list[Node]):
     """Pillar positions to try, usual ones first."""
     for more in (0, 1):
@@ -278,7 +321,9 @@ def _missing_doors(plan: Plan, floors) -> int:
 
 def front_door(plan: Plan) -> Door | None:
     ground = {r.id for r in plan.rooms if r.floor == 0}
-    return next((d for d in plan.doors if d.to is None and d.kind == "door" and d.room in ground), None)
+    porch = {r.id for r in plan.rooms if compose.use(r) == "sitout"}
+    return next((d for d in plan.doors if d.to is None and d.kind == "door" and d.room in ground), None) or (
+        next((d for d in plan.doors if porch & {d.room, d.to} and d.kind == "door"), None) if any(d.to is None and d.room in porch for d in plan.doors) else None)
 
 
 def roof_door(plan: Plan, r: Room, sides: set[str]) -> None:
@@ -420,7 +465,7 @@ def _doors(plan: Plan, frame: Frame, nodes: list[Node], parent, start, floor, ol
         did = f"door_{r.id}{tag}"
         if any(d.id == did for d in plan.doors):
             return
-        s = fit_opening(plan, r, wall, width, lo, hi, centre=kind == "gate", near=_drawn_at(plan, r, wall, to) if kind == "door" else None)
+        s = fit_opening(plan, r, wall, width, lo, hi, centre=kind in ("gate", "open"), near=_drawn_at(plan, r, wall, to) if kind == "door" else None)
         if s is None:
             return
         was = old.get(did)
@@ -440,12 +485,16 @@ def _doors(plan: Plan, frame: Frame, nodes: list[Node], parent, start, floor, ol
     if floor == 0:
         for i, n in enumerate(nodes):
             r = n.room
-            if not frame.on_road(n.box, OUTER) or not (r.type == "parking" or i == start):
+            sitout = compose.use(r) == "sitout" and not plan.drawn and n.room is not nodes[start].room
+            if not frame.on_road(n.box, OUTER) or not (r.type == "parking" or i == start or sitout):
                 continue
             lo = r.x if frame.road in "NS" else r.y
             hi = lo + span(r, frame.road)
-            if r.type == "parking":
-                for w in (hi - lo - 0.3, 2.3, 2.1):     # pillars at the corners can narrow the gate
+            if sitout:                        # people walk in between the handrails, and the front door is behind it
+                add(r, frame.road, 1.4, lo, hi, None, "open")
+            elif r.type == "parking":
+                more = [hi - lo - 0.1 * k for k in range(4, int((hi - lo - 2.3) * 10))] if plan.scheme else []
+                for w in (hi - lo - 0.3, *more, 2.3, 2.1):     # pillars at the corners can narrow the gate
                     if fit_opening(plan, r, frame.road, round(w, 3), lo, hi, centre=True) is not None:
                         add(r, frame.road, round(w, 3), lo, hi, None, "gate")
                         break
@@ -454,6 +503,8 @@ def _doors(plan: Plan, frame: Frame, nodes: list[Node], parent, start, floor, ol
                 add(r, frame.road, width, lo, hi, None)
     for i, p in sorted(parent.items()):
         r, q = nodes[i].room, nodes[p].room
+        if plan.scheme and (kind := _opening(r, q)) and _wide_opening(plan, r, q, kind):
+            continue
         tag = "_car" if r.type == "parking" else ""     # the other room keeps its own door as well
         if r.type == "parking" or (r.type == "stair" and floor == 0 and q.type == "parking"):
             r, q = (q, r) if r.type == "parking" else (r, q)
@@ -465,6 +516,50 @@ def _doors(plan: Plan, frame: Frame, nodes: list[Node], parent, start, floor, ol
             r, q, wall = q, r, OPPOSITE[wall]
         add(r, wall, width, lo, hi, q.id, tag=tag)
     _more_doors(plan, nodes, floor, add)
+
+
+def _opening(r: Room, q: Room) -> str | None:
+    """How two rooms of a planned house join when it is not with a door."""
+    uses, lobby = {compose.use(r), compose.use(q)}, ("hall", "passage", "dining", "stair")
+    own = q.id == r.attached_to or r.id == q.attached_to
+    if "balcony" in uses:
+        return "glass"
+    if "dressing" in uses:
+        return "open" if own else None
+    if uses & {"store", "utility", "sitout"}:
+        return None
+    if r.type in lobby and q.type in lobby:
+        return "open"
+    return "open" if (r.open and q.type in lobby) or (q.open and r.type in lobby) else None
+
+
+def _wide_opening(plan: Plan, r: Room, q: Room, kind: str) -> bool:
+    """The widest stretch between two rooms that is free of pillars, from wall to wall. A sliding door stands in the middle of it."""
+    if q.type == "bedroom" and compose.use(r) == "dressing":
+        r, q = r, q
+    for wall in "NSEW":
+        hit = next(((lo, hi) for b, lo, hi in neighbours(plan, r, wall) if b is q), None)
+        if not hit:
+            continue
+        lo, hi = hit
+        free, at = [], lo
+        for a, b in sorted((a, b) for a, b in blocked(plan, r, wall) if b > lo and a < hi):
+            free.append((at, a))
+            at = max(at, b)
+        a, b = max([*free, (at, hi)], key=lambda s: s[1] - s[0])
+        if kind == "glass":
+            a, b = a + 0.1, b - 0.1
+            wide = min(2.4, b - a)
+            a = (a + b - wide) / 2
+            b = a + wide
+        a, b = math.ceil(a * 1000 - 1e-6) / 1000, math.floor(b * 1000 + 1e-6) / 1000
+        if b - a < (1.2 if kind == "glass" else 0.9):
+            return False
+        height = DOOR_H if kind == "glass" else OPEN_H
+        plan.doors.append(Door(id=f"door_{r.id}", room=r.id, wall=wall, width=round(b - a, 3), to=q.id, kind=kind, height=height,
+                               offset=round(a - (r.x if wall in "NS" else r.y), 3)))
+        return True
+    return False
 
 
 def _drawn_at(plan: Plan, r: Room, wall: str, to: str | None) -> float | None:
@@ -513,19 +608,23 @@ def _windows(plan: Plan) -> int:
         need = window_need(r) - sum(w.width * w.height for w in plan.windows if w.room == r.id)
         height, sill = (0.6, 1.5) if r.type == "bathroom" else (WINDOW_H, SILL)
         walls = sorted((w for w in "NSEW" if is_outer(plan, r, w)), key=lambda w: -span(r, w))
+        walls += [w for w in "NSEW" if balcony_of(plan, r, w)]         # Rule 52(16): a window may also open into an open verandah
         n = sum(w.room == r.id for w in plan.windows)
         for wall in walls * 2:
             if need <= 1e-9:
                 break
             lo = r.x if wall in "NS" else r.y
             hi = lo + span(r, wall)
+            low = lo
+            if not is_outer(plan, r, wall):
+                _, lo, hi = balcony_of(plan, r, wall)
             width = max(0.6, math.ceil(need / height * 20) / 20)
             while width >= 0.6 - 1e-9:
                 s = fit_opening(plan, r, wall, round(width, 3), lo, hi, centre=True)
                 if s is not None:
                     n += 1
                     plan.windows.append(Window(id=f"window_{r.id}" + (f"_{n}" if n > 1 else ""), room=r.id, wall=wall,
-                                               offset=round(s - lo, 3), width=round(width, 3), height=height, sill=sill))
+                                               offset=round(s - low, 3), width=round(width, 3), height=height, sill=sill))
                     need -= width * height
                     break
                 width -= 0.05
@@ -556,7 +655,7 @@ def swing(plan: Plan, d: Door) -> dict:
 def opening_rect(plan: Plan, o: Door | Window) -> tuple[float, float, float, float]:
     r = next(r for r in plan.rooms if r.id == o.room)
     a, b = interval(r, o)
-    thick = (OUTER if isinstance(o, Window) or o.to is None else INNER) / 1000
+    thick = (OUTER if (isinstance(o, Window) or o.to is None) and is_outer(plan, r, o.wall) else INNER) / 1000
     at = face(r, o.wall)
     lo = at if o.wall in "NE" else at - thick
     box = (a, lo, b - a, thick) if o.wall in "NS" else (lo, a, thick, b - a)

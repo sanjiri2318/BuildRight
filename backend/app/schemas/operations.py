@@ -3,7 +3,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .plan import Hex, Side
 
-Kind = Literal["hall", "bedroom", "kitchen", "dining", "bathroom", "parking", "pooja", "stair"]
+Kind = Literal["hall", "bedroom", "kitchen", "dining", "bathroom", "parking", "pooja", "stair",
+               "balcony", "dressing", "store", "utility", "sitout", "study", "library", "office", "gym", "theatre", "servant", "prayer"]
+Where = Literal["left", "right", "front", "back", "middle"]
 Unit = Literal["ft", "m"]
 
 
@@ -31,6 +33,16 @@ class AddRoom(Params):
     attached_to: str | None = Field(None, description="Bedroom id this bathroom belongs to")
     floor: int = Field(0, ge=0, le=3, description="0 is the ground floor")
     spaces: int = Field(1, ge=1, le=4, description="Car spaces, for parking only")
+    side: Where | None = Field(None, description="Where in the house, as people see it when they come in from the road")
+    beside: str | None = Field(None, description="Room id it should be close to, when the whole house is planned at once")
+    own_bath: bool = Field(False, description="Bedrooms only: each with its own attached bathroom")
+    l_shape: bool = Field(False, description="Bedrooms only: L-shaped, with a dressing corner beside the attached bathroom")
+    balcony: Literal["any", "opposite"] | None = Field(None, description="Bedrooms only: each with a balcony. opposite: facing the door of the room")
+    open: bool = Field(False, description="Kitchen or stairs with no wall towards the hall")
+    wide: bool = Field(False, description="Car parking with extra width")
+    big: bool = Field(False, description="Larger than usual")
+    look: str | None = Field(None, max_length=20, description="pooja: temple. stair: wood, stone, steel or glass")
+    label: str | None = Field(None, max_length=40)
 
 
 class RemoveRoom(Params):
@@ -149,6 +161,8 @@ class SetFinish(Params):
     railing: str | None = Field(None, max_length=20)
     terrace: str | None = Field(None, max_length=20)
     drive: str | None = Field(None, max_length=20)
+    look: str | None = Field(None, max_length=20)
+    auto: bool | None = None                 # the look came from us, not from the user
 
     @model_validator(mode="after")
     def some_change(self):
@@ -230,6 +244,61 @@ class AskClarification(Params):
     question: str = Field(min_length=1, max_length=400)
 
 
+class ChangeRoom(Params):
+    """Change what a room is like: where it is, L-shaped, its own bathroom, a balcony, an open kitchen or a wide car space."""
+    target: str
+    side: Where | None = None
+    own_bath: bool | None = None
+    l_shape: bool | None = None
+    balcony: Literal["any", "opposite", "none"] | None = None
+    open: bool | None = None
+    wide: bool | None = None
+    look: str | None = Field(None, max_length=20)
+
+    @model_validator(mode="after")
+    def some_change(self):
+        if len(self.model_fields_set) < 2:
+            raise ValueError("give at least one change")
+        return self
+
+
+class AddFeature(Params):
+    """Add something to the garden, or a statue, swing or plant inside the house."""
+    kind: str = Field(max_length=20)
+    style: str = Field("", max_length=20)
+    inside: bool = False
+    roof: bool = Field(False, description="On the terrace")
+    side: Where | None = None
+    behind: str | None = Field(None, max_length=60, description="Feature id it stands behind, seen from the road")
+    within: str | None = Field(None, max_length=60, description="Feature id it stands in the middle of")
+    between: list[str] = Field([], max_length=2, description="Two room ids")
+    near: str | None = Field(None, max_length=60)
+    room: str | None = Field(None, max_length=60, description="Room id it has to stand in")
+
+
+class RemoveFeature(Params):
+    """Take a garden feature or a statue away. garden is the garden itself."""
+    target: str = Field(max_length=60)
+
+
+class SetGarden(Params):
+    """A garden round the house, or none."""
+    on: bool = True
+
+
+class NewDesign(Params):
+    """The same rooms and wishes, put together in another way, with another look."""
+
+
+class StartOver(Params):
+    """Empty the plan before a completely new house. The plot stays."""
+
+
+class Note(Params):
+    """Something to tell the user with the answer. It changes nothing."""
+    text: str = Field(max_length=900)
+
+
 class Undo(Params):
     """Undo the last change."""
 
@@ -243,8 +312,9 @@ OPS: dict[str, type[Params]] = {
     "move_room": MoveRoom, "swap_rooms": SwapRooms, "rename_room": RenameRoom, "add_door": AddDoor,
     "move_door": MoveDoor, "set_door_swing": SetDoorSwing, "add_window": AddWindow, "set_floors": SetFloors, "set_terrace_stairs": SetTerraceStairs,
     "use_drawing": UseDrawing,
-    "set_style": SetStyle, "set_finish": SetFinish, "set_colour": SetColour, "place_item": PlaceItem, "add_item": AddItem, "remove_item": RemoveItem,
-    "undo": Undo, "redo": Redo, "ask_clarification": AskClarification,
+    "set_style": SetStyle, "set_finish": SetFinish, "change_room": ChangeRoom, "add_feature": AddFeature, "remove_feature": RemoveFeature,
+    "set_garden": SetGarden, "new_design": NewDesign, "start_over": StartOver, "set_colour": SetColour, "place_item": PlaceItem, "add_item": AddItem, "remove_item": RemoveItem,
+    "note": Note, "undo": Undo, "redo": Redo, "ask_clarification": AskClarification,
 }
 
 

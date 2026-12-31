@@ -44,6 +44,9 @@ of the copy inside the `.exe`. To make a new `.exe` after changing the code, see
 ## What it does
 - Shows the buildable area first: front, side and rear gaps, floor area and number of floors.
 - Draws a whole house from one message, on up to three floors, with stairs, passages, doors, windows and pillars.
+- Understands a whole wish in your own words: which room goes left or right, open kitchen, temple-like pooja, wooden stairs, bedrooms with their own bathroom, dressing corner and balcony, exact room sizes, family size or vastu.
+- Designs what stands around the house too: garden, pond, fountain, swing, statues, gazebo, pool, and on the terrace a fountain, a swing or plant beds.
+- Gives different houses different designs: traditional, modern, classic, minimal or tropical. Say "show me another design" for a new one.
 - Reads a plan you already have: upload a rough sketch, a photo or your engineer's drawing, and it becomes a neat plan with wiring, pipes and 3D.
 - Takes typing or speech: press the microphone in the chat and talk in English or Tamil.
 - Changes the plan by chat or buttons: add, remove, move, swap, resize and rename rooms; doors, door swing and windows; undo and redo.
@@ -111,6 +114,13 @@ Colours, tiles and the terrace work the same way: "paint the house sky blue", "m
 "steel railing on the terrace", "put the terrace stairs inside the house".
 
 BuildRight understands these requests with its own code, in English and Tamil. It needs no key and calls no outside service.
+
+You can also describe the whole house in one go. For example:
+
+> 3BHK with wide car parking and a garden around the house. A Buddha statue in the middle of a pond and a swing behind it. On the left a pooja room like a temple, on the right an open kitchen.
+> Wooden stairs, with a Sai Baba statue between the kitchen and the stairs. On the first floor two master bedrooms with attached bathroom and a balcony opposite the door.
+
+The answer names every wish that is in the plan, and says what did not fit or cannot be drawn yet.
 
 ### Speaking
 Press the microphone, allow it when the browser asks, and talk. Your words appear in the message box so you can correct them, then press Send.

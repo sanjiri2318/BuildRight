@@ -9,7 +9,7 @@ import { floorLook } from "../three/finishes";
 import { HAZE, material, patterned, type Pattern, sky } from "../three/materials";
 import { bush, palm } from "../three/plants";
 import { car, doorLeaf, type Piece } from "../three/real";
-import { soft, turned } from "../three/shapes";
+import { pipe, soft, turned } from "../three/shapes";
 
 // Parts of the 3D view that the model view and the walk share.
 
@@ -56,10 +56,10 @@ export function Same({ kind, list, style: { finish, evening: dark, plastered, se
 export function Boxes({ list, style }: { list: Box[]; style: Style }) {
   const groups = useMemo(() => {
     const m = new Map<string, Box[]>();
-    for (const b of list) { const k = `${b.kind} ${b.face !== undefined}`; m.set(k, [...(m.get(k) ?? []), b]); }
+    for (const b of list) { const k = `${b.look ?? b.kind} ${b.face !== undefined}`; m.set(k, [...(m.get(k) ?? []), b]); }
     return [...m];
   }, [list]);
-  return groups.map(([key, some]) => <Same key={key} kind={some[0].kind} list={some} style={style} />);
+  return groups.map(([key, some]) => <Same key={key} kind={some[0].look ?? some[0].kind} list={some} style={style} />);
 }
 
 /** Joins shapes of the same material into one, so that a whole house takes only a few draws. */
@@ -83,7 +83,7 @@ export function usePaints(style: Style) {
   return paints.of;
 }
 
-const LIT = new Set<Box["kind"]>(["glow", "rail", "shade"]);
+const LIT = new Set<Box["kind"]>(["glow", "rail", "shade", "water", "spray", "lamp"]);
 export function Joined({ list, paint, still = true }: { still?: boolean; list: { kind: Box["kind"]; shape: BufferGeometry }[]; paint: (kind: Box["kind"]) => ReturnType<typeof material> }) {
   const shapes = useMemo(() => joined(list), [list]), invalidate = useThree((s) => s.invalidate);
   useEffect(() => { invalidate(); return () => shapes.forEach(([, g]) => g.dispose()); }, [shapes, invalidate]);
@@ -160,6 +160,8 @@ function tankShape(r: number, h: number) {
   return turned([[0, 0], ...side, [r * 0.9, body + h * 0.05], [r * 0.6, body + h * 0.1], [r * 0.36, body + h * 0.12], [r * 0.36, body + h * 0.18], [r * 0.32, body + h * 0.2], [0, body + h * 0.2]], 40);
 }
 
+/** The trunk of a round tree with a few branches. */
+const branches = () => mergeGeometries([pipe([[0, 0, 0], [0.04, 0.8, 0.02], [0, 1.5, 0], [0.05, 2.4, 0]], 0.085, 9), pipe([[0.02, 1.2, 0], [0.3, 1.75, 0.12], [0.45, 2.2, 0.2]], 0.045, 7), pipe([[0, 1.35, 0], [-0.25, 1.9, -0.15], [-0.4, 2.3, -0.25]], 0.045, 7)])!;
 const GREENS = ["#3f6f2c", "#4f8436", "#659a45", "#7aac55"];
 
 /** Many copies of one plant. */
@@ -176,10 +178,11 @@ function Plants({ shape, at }: { shape: ReturnType<typeof bush>; at: [number, nu
 }
 
 export function Outside({ out, reach, front, evening, name, lamps = 6 }: { name: string; out: Exterior; reach: number; front: [number, number]; evening: boolean; lamps?: number }) {
-  const tree = out.plants.find((p) => p.tree), height = 4.9;
-  const shapes = useMemo(() => ({ green: bush(760, 0.36, 11, GREENS), red: bush(760, 0.36, 23, GREENS, "#e0457b", 0.22), far: bush(620, 0.46, 5, ["#48713a", "#5a8446", "#6c9553"]), palm: palm(height, 9), tank: tankShape(out.tank?.r ?? 0.5, out.tank?.h ?? 1) }), [height, out.tank?.r, out.tank?.h]);
-  useEffect(() => () => { for (const g of [shapes.green, shapes.red, shapes.far, shapes.palm.trunk, shapes.palm.crown, shapes.tank]) g.dispose(); }, [shapes]);
-  const [green, red] = useMemo(() => [0, 1].map((k) => out.plants.filter((p, i) => !p.tree && i % 3 === 0 === (k === 1)).map((p): [number, number, number, number] => [p.x, GROUND + p.size * 0.75, p.z, p.size])), [out]);
+  const trees = useMemo(() => out.plants.filter((p) => p.tree), [out]), palms = trees.filter((p) => !p.round), rounds = trees.filter((p) => p.round), height = 4.9;
+  const shapes = useMemo(() => ({ green: bush(760, 0.36, 11, GREENS), red: bush(760, 0.36, 23, GREENS, "#e0457b", 0.22), far: bush(620, 0.46, 5, ["#48713a", "#5a8446", "#6c9553"]), palm: palm(height, 9), stem: branches(), tank: tankShape(out.tank?.r ?? 0.5, out.tank?.h ?? 1) }), [height, out.tank?.r, out.tank?.h]);
+  useEffect(() => () => { for (const g of [shapes.green, shapes.red, shapes.far, shapes.stem, shapes.palm.trunk, shapes.palm.crown, shapes.tank]) g.dispose(); }, [shapes]);
+  const [green, red] = useMemo(() => [0, 1].map((k) => out.plants.filter((p, i) => !p.tree && (p.flower ?? i % 3 === 0) === (k === 1)).map((p): [number, number, number, number] => [p.x, GROUND + p.size * 0.75, p.z, p.size])), [out]);
+  const crowns = useMemo(() => rounds.flatMap((p): [number, number, number, number][] => [[p.x, GROUND + 2.75, p.z, 0.95], [p.x + 0.45, GROUND + 2.3, p.z + 0.2, 0.62], [p.x - 0.4, GROUND + 2.4, p.z - 0.25, 0.66]]), [out]);      // eslint-disable-line react-hooks/exhaustive-deps
   // trees far behind the plot, so that the house does not stand in an empty field
   const far = useMemo(() => Array.from({ length: 46 }, (_, i): [number, number, number, number] => {
     const turn = Math.atan2(-front[1], -front[0]) + (i / 45 - 0.5) * 3.6, away = reach * (3.4 + 2.2 * Math.abs(Math.sin(i * 12.9))), r = 2 + 1.3 * Math.abs(Math.sin(i * 7.7));
@@ -191,10 +194,12 @@ export function Outside({ out, reach, front, evening, name, lamps = 6 }: { name:
     {far.map(([x, y, z, r], i) => <mesh key={i} position={[x, y * 0.35, z]}><cylinderGeometry args={[r * 0.07, r * 0.11, y * 1.1, 7]} /><meshStandardMaterial color="#6d5a45" roughness={1} /></mesh>)}
     {green.length > 0 && <Plants shape={shapes.green} at={green} />}
     {red.length > 0 && <Plants shape={shapes.red} at={red} />}
-    {tree && <group position={[tree.x, GROUND, tree.z]}>
+    {crowns.length > 0 && <Plants shape={shapes.far} at={crowns} />}
+    {rounds.map((p, i) => <mesh key={i} geometry={shapes.stem} position={[p.x, GROUND, p.z]} rotation-y={i * 1.7} castShadow receiveShadow><meshStandardMaterial color="#7a634b" roughness={0.95} /></mesh>)}
+    {palms.map((tree, i) => <group key={i} position={[tree.x, GROUND, tree.z]} rotation-y={i * 2.2} scale={1 - 0.07 * (i % 3)}>
       <mesh geometry={shapes.palm.trunk} castShadow receiveShadow><meshStandardMaterial color="#8d7a63" roughness={0.95} /></mesh>
       <mesh geometry={shapes.palm.crown} castShadow receiveShadow><meshStandardMaterial vertexColors side={DoubleSide} roughness={0.6} /></mesh>
-    </group>}
+    </group>)}
     {evening && out.lamps.slice(0, lamps).map((l, i) => <pointLight key={i} position={[l[0] + front[0] * 0.25, l[1], l[2] + front[1] * 0.25]} color="#ffb866" intensity={5} distance={7} decay={2} />)}
     {out.tank && <mesh position={[out.tank.at[0], out.tank.at[1] - out.tank.h / 2, out.tank.at[2]]} geometry={shapes.tank} castShadow receiveShadow><meshStandardMaterial color="#202426" roughness={0.42} side={DoubleSide} /></mesh>}
   </>;

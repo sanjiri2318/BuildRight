@@ -5,7 +5,7 @@ from ..schemas.plan import Plan
 from .drawing import DISCLAIMER, floor_name, levels, shapes
 
 LAYERS = {"PLOT": 7, "SETBACK": 3, "WALLS": 7, "PILLARS": 1, "DOORS": 30, "WINDOWS": 5, "STAIRS": 8, "ROOMS": 8, "TEXT": 7, "DIMENSIONS": 4,
-          "FURNITURE": 9, "CEILING": 40, "ELECTRICAL": 2, "WIRE_LIGHT": 40, "WIRE_POWER": 1, "SOIL": 32, "WASTE": 34, "DRAIN": 32, "COLD": 5, "HOT": 1, "PLUMBING": 6}
+          "FURNITURE": 9, "GARDEN": 3, "RAILS": 8, "CEILING": 40, "ELECTRICAL": 2, "WIRE_LIGHT": 40, "WIRE_POWER": 1, "SOIL": 32, "WASTE": 34, "DRAIN": 32, "COLD": 5, "HOT": 1, "PLUMBING": 6}
 
 
 def render(plan: Plan, name: str) -> bytes:

@@ -3,7 +3,7 @@ import type { Opening, Room, View, Wall } from "../api/types";
 export type Material = "wood" | "dark" | "cloth" | "pale" | "white" | "stone" | "steel" | "screen" | "brass" | "car";
 
 /** Materials that only the real shapes use. */
-export type Finish = "linen" | "accent" | "shade" | "shade2" | "pale2" | "chrome" | "ceramic" | "ceramic2" | "mirror" | "black" | "glow" | "fan" | "paint" | "tyre" | "tail" | "curtain" | "sink" | "tilewet" | "door" | "doorin";
+export type Finish = "linen" | "accent" | "shade" | "shade2" | "pale2" | "chrome" | "ceramic" | "ceramic2" | "mirror" | "black" | "glow" | "fan" | "paint" | "tyre" | "tail" | "curtain" | "sink" | "tilewet" | "door" | "doorin" | "water" | "spray";
 
 /** A pattern, a colour and how rough it is. materials.ts writes and reads it. */
 export type Surface = `~${string}`;
@@ -11,10 +11,14 @@ export type Surface = `~${string}`;
 /** A box in metres. x east, y up, z south, all measured from the centre of the plot. */
 export interface Box { at: [number, number, number]; size: [number, number, number]; kind: "outer" | "inner" | "glass" | "pillar" | "slab" | "step" | "frame" | "trim" | "terrace" | "paver" | "iron" | "clad" | "rail" | "lamp" | "second" | "leaf" | "clay" | "soil" | Finish | Material | Surface; floor: number;
   /** A thin layer on a wall: only its front is drawn, turned this much. */
-  face?: number }
+  face?: number;
+  /** What it is drawn with, when that is not its kind: wooden steps are still steps. */
+  look?: Finish | Material | Surface }
 export interface Leaf { hinge: [number, number, number]; closed: number; open: number; width: number; height: number; floor: number; id: string }
 
-export const SLAB = 0.12;
+/** The slab of a floor, and the height of a balcony rail: at least 1.2 m by rule 52(13). */
+export const SLAB = 0.12, RAIL = 1.2;
+const STEPS: Record<string, Surface | Material> = { wood: "~planks|#9a6236|0.42", stone: "~granite|#6a6662|0.2", steel: "steel", glass: "~none|#bfe0e6|0.08" };
 
 export function wallPieces(w: Wall, openings: Opening[], height: number): { from: number; to: number; low: number; high: number; glass?: boolean }[] {
   const along = w.along === "x", start = along ? w.x : w.y, end = start + (along ? w.w : w.h), out = [];
@@ -50,7 +54,26 @@ export function buildScene(view: View): { boxes: Box[]; overhead: Box[]; tall: B
   const boxes: Box[] = [];
   const put = (x: number, y: number, w: number, h: number, low: number, high: number, floor: number, kind: Box["kind"]) =>
     boxes.push({ at: [x + w / 2 - ox, floor * FH + (low + high) / 2, oz - y - h / 2], size: [w, high - low, h], kind, floor });
-  for (const w of plan.walls)
+  /** The open side of a balcony or a sit-out: a beam above, posts where the pillars are, and a rail that nobody falls over. */
+  const railing = (w: Wall) => {
+    const along = w.along === "x", kind = view.interior?.finish.railing ?? "glass", mid = along ? w.y + w.h / 2 : w.x + w.w / 2, thick = along ? w.h : w.w;
+    const bar = (a: number, b: number, low: number, high: number, wide: number, k: Box["kind"]) => { if (b - a > 0.004) { if (along) put(a, mid - wide / 2, b - a, wide, low, high, w.floor, k); else put(mid - wide / 2, a, wide, b - a, low, high, w.floor, k); } };
+    const [a, b] = along ? [w.x, w.x + w.w] : [w.y, w.y + w.h];
+    bar(a - 0.003, b + 0.003, H - 0.28, H, thick, "outer");
+    for (const c of plan.columns) if (c.top_floor >= w.floor && c.x < w.x + w.w && c.x + c.w > w.x && c.y < w.y + w.h && c.y + c.h > w.y) put(c.x, c.y, c.w, c.h, 0, H - 0.28, w.floor, "outer");
+    for (const p of wallPieces(w, drawing.openings, H)) {
+      if (p.low > 0 || p.high < H) continue;
+      const { from, to } = p, n = Math.max(1, Math.round((to - from) / 1.1)), foot = kind === "wall" ? RAIL - 0.06 : 0.1;
+      bar(from, to, 0, foot, thick * 0.6, "outer");
+      if (kind === "wall") { bar(from, to, foot, RAIL, thick * 0.75, "trim"); continue; }
+      for (let i = 0; i <= n; i++) { const at = from + ((to - from - 0.04) * i) / n; bar(at, at + 0.04, foot, RAIL - 0.04, 0.04, kind === "jali" ? "outer" : "steel"); }
+      bar(from, to, RAIL - 0.04, RAIL, 0.06, kind === "jali" ? "trim" : "steel");
+      if (kind === "glass") bar(from, to, foot + 0.03, RAIL - 0.05, 0.016, "rail");
+      if (kind === "steel") for (let i = 1; i <= 9; i++) { const y = foot + ((RAIL - 0.04 - foot) * i) / 10; bar(from, to, y - 0.006, y + 0.006, 0.014, "steel"); }
+      if (kind === "jali") { const m = Math.round((to - from) / 0.15), rows = Math.round((RAIL - foot) / 0.15); for (let i = 1; i < m; i++) { const at = from + ((to - from) * i) / m; bar(at - 0.018, at + 0.018, foot, RAIL - 0.04, 0.045, "second"); } for (let i = 1; i < rows; i++) { const y = foot + ((RAIL - 0.04 - foot) * i) / rows; bar(from, to, y - 0.018, y + 0.018, 0.04, "second"); } }
+    }
+  };
+  for (const w of plan.walls) if (w.rail) railing(w); else
     for (const p of wallPieces(w, drawing.openings, H)) {
       const thin = p.glass ? 0.02 : null, along = w.along === "x", e = p.glass ? 0 : 0.003, from = p.from - e, long = p.to - p.from + 2 * e;    // a little overlap, so that no line of light shows between two pieces
       if (along) put(from, thin ? w.y + w.h / 2 - thin / 2 : w.y, long, thin ?? w.h, p.low, p.high, w.floor, p.glass ? "glass" : w.outer ? "outer" : "inner");
@@ -90,13 +113,14 @@ export function buildScene(view: View): { boxes: Box[]; overhead: Box[]; tall: B
   }
   // two flights of nine risers in each stair that has a floor above it
   for (const r of plan.rooms.filter((q) => q.type === "stair" && goesOn(q))) {
-    const long = r.h >= r.w, run = long ? r.h : r.w, rise = FH / 18, tread = 0.25, first = run - 0.9 - 8 * tread;
+    const light = ["wood", "steel", "glass"].includes(r.style?.look ?? ""), long = r.h >= r.w, run = long ? r.h : r.w, rise = FH / 18, tread = 0.25, first = run - 0.9 - 8 * tread;
     for (let i = 0; i < 17; i++) {
       const back = i > 8, k = back ? 16 - i : i;
       const from = i === 8 ? first + 8 * tread : first + k * tread, d = i === 8 ? 0.9 : tread, s = farFoot(r) ? run - from - d : from, half = (long ? r.w : r.h) / 2;
       const a = i === 8 ? 0 : back ? half : 0, b = i === 8 ? half * 2 : half - 0.03;
-      const top = rise * (i + 1), low = Math.max(0, top - rise - 0.14);                       // a sloping slab with the steps on it, so that people can walk up below the next flight
+      const top = rise * (i + 1), low = light ? top - (i === 8 ? 0.1 : 0.05) : Math.max(0, top - rise - 0.14);                       // a sloping slab with the steps on it, so that people can walk up below the next flight
       if (long) put(r.x + a, r.y + s, b, d, low, top, r.floor, "step"); else put(r.x + s, r.y + a, d, b, low, top, r.floor, "step");
+      boxes[boxes.length - 1].look = STEPS[r.style?.look ?? ""];
     }
   }
   const fit = view.interior;

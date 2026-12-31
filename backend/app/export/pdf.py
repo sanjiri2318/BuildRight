@@ -54,7 +54,7 @@ def render(plan: Plan, name: str) -> bytes:
                        f"Built area, outside of walls: {metrics.built_area(plan):.2f} sq m.", small),
              *head3("Doors and windows"),
              table(["Opening", "Room", "Wall", "Opens", "Width x height (mm)", "Sill (mm)", "From west or south corner (mm)"],
-                   [[("Window" if hasattr(o, "sill") else "Car opening" if o.kind == "gate" else "Door"), room_name(plan, rooms[o.room]), SIDE[o.wall], _opens(o),
+                   [[("Window" if hasattr(o, "sill") else {"gate": "Car opening", "open": "Open way", "glass": "Glass door"}.get(o.kind, "Door")), room_name(plan, rooms[o.room]), SIDE[o.wall], _opens(o),
                      f"{o.width * 1000:.0f} x {o.height * 1000:.0f}", f"{getattr(o, 'sill', 0) * 1000:.0f}", f"{o.offset * 1000:.0f}"]
                     for o in [*plan.doors, *plan.windows]], [24, 34, 16, 24, 32, 18, 32]),
              *head3("Walls and pillars"),
@@ -85,7 +85,7 @@ def render(plan: Plan, name: str) -> bytes:
 
 
 def _opens(o) -> str:
-    if hasattr(o, "sill") or o.kind in ("gate", "opening"):
+    if hasattr(o, "sill") or o.kind in ("gate", "opening", "open", "glass"):
         return "-"
     return "Outside" if o.swing == "out" else "Inside"
 

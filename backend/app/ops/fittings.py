@@ -2,6 +2,8 @@
 
 A choice that does not fit is refused, so the plan never shows something other than what the user asked for.
 """
+import zlib
+
 from ..interior.catalog import EXTRAS, ONLY_LOOKS, STYLES, USUAL, chosen
 from ..interior.finishes import COLOURS, HOUSE, PAINTS, finish, painted
 from ..interior.rooms import furnish
@@ -63,12 +65,39 @@ def set_style(plan: Plan, p: o.SetStyle):
         raise OpError(NO_FIT)
 
 
+# A colour set, what covers the strip by the front door, the railing, the terrace floor and the drive for each look
+LOOKS = {
+    "modern": (("graphite", "ribs", "glass", "cool", "concrete"), ("ivory", "wood", "glass", "cool", "paver"), ("navy", "tiles", "steel", "stone", "stone")),
+    "traditional": (("chettinad", "brick", "jali", "athangudi", "checks"), ("terracotta", "brick", "wall", "terracotta", "paver"), ("sandal", "wood", "jali", "terracotta", "stone")),
+    "classic": (("rose", "stone", "wall", "stone", "stone"), ("ivory", "stone", "jali", "stone", "checks"), ("mustard", "stone", "wall", "cool", "paver")),
+    "minimal": (("sky", "none", "steel", "cool", "concrete"), ("lavender", "ribs", "glass", "cool", "concrete"), ("mint", "tiles", "steel", "cool", "stone")),
+    "tropical": (("leaf", "wood", "steel", "stone", "stone"), ("mint", "stone", "glass", "terracotta", "paver"), ("leaf", "stone", "jali", "terracotta", "stone")),
+}
+
+
+def dress(plan: Plan, look: str | None = None, asked: bool = False) -> None:
+    """A look for the outside that goes with this design, so that two houses do not look the same. A look that the user named stays, in other colours."""
+    names, seed = list(LOOKS), zlib.crc32(f"{plan.plot.width_m:.2f} {plan.plot.depth_m:.2f} {sorted(r.type for r in plan.rooms if not r.auto)}".encode())
+    if not look and plan.finish and plan.finish.asked:
+        look, asked = plan.finish.look, True
+    elif not look:
+        look = names[(names.index(plan.finish.look) + 1) % len(names) if plan.finish else plan.variant % len(names)]
+    paint, cladding, railing, terrace, drive = LOOKS[look][(seed + (plan.variant if asked else plan.variant // len(names))) % 3]
+    plan.finish = Finish(**(painted(paint) | {"cladding": cladding, "railing": railing, "terrace": terrace, "drive": drive, "look": look, "asked": asked}))
+
+
 def set_finish(plan: Plan, p: o.SetFinish):
     now, ask = finish(plan).model_dump(), p.model_dump(exclude_none=True)
     if name := ask.pop("paint", None):
         if name not in PAINTS:
             raise OpError(f"'{name}' is not a choice for paint. Choose from: {', '.join(PAINTS)}.")
         now |= painted(name)
+    auto = ask.pop("auto", False)
+    if look := ask.pop("look", None):
+        if look not in LOOKS:
+            raise OpError(f"'{look}' is not a choice for look. Choose from: {', '.join(LOOKS)}.")
+        dress(plan, look, not auto)
+        now = plan.finish.model_dump() | ({k: v for k, v in painted(name).items() if k != "cladding"} if name else {})
     for k, v in ask.items():
         if k in HOUSE and v not in HOUSE[k]:
             raise OpError(f"'{v}' is not a choice for {k}. Choose from: {', '.join(HOUSE[k])}.")

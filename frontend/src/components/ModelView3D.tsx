@@ -46,17 +46,17 @@ function useLighter() {
   }, [setDpr]);
 }
 /** Starts by looking at the road side of the house: from the street, or from above when one floor is open. */
-function Controls({ reach, road, height, floor }: { reach: number; road: Side; height: number; floor: number | null }) {
+function Controls({ reach, road, height, floor, x, z }: { reach: number; road: Side; height: number; floor: number | null; x: number; z: number }) {
   const { camera, gl, invalidate, size } = useThree(), lighter = useLighter();
   const narrow = Math.max(1, 1.3 / (size.width / size.height));
   useEffect(() => {
     const [fx, fz] = FRONT[road], far = reach * Math.min(narrow, 2.2), [f, s, y] = floor === null ? [1.08, 0.66, 0.29] : [0.62, 0.38, 0.95];
     const mid = floor === null ? height * 0.5 : floor * (height / (floor + 1));
-    camera.position.set(far * (fx * f - fz * s), mid + far * y, far * (fz * f + fx * s));
+    camera.position.set(x + far * (fx * f - fz * s), mid + far * y, z + far * (fz * f + fx * s));
     lens(camera, 40, 0.2);
     const c = new OrbitControls(camera, gl.domElement);
     lighter(c);
-    c.target.set(0, mid, 0);
+    c.target.set(x, mid, z);
     c.maxPolarAngle = Math.PI / 2.05;
     c.minDistance = 3;
     c.maxDistance = reach * 5;
@@ -64,7 +64,7 @@ function Controls({ reach, road, height, floor }: { reach: number; road: Side; h
     c.update();
     invalidate();
     return () => c.dispose();
-  }, [camera, gl, invalidate, lighter, reach, road, height, floor, narrow]);
+  }, [camera, gl, invalidate, lighter, reach, road, height, floor, narrow, x, z]);
   return null;
 }
 
@@ -143,11 +143,13 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
     return all.filter((b) => b.kind !== "pillar" || (!room && pillars)).map((b): Box => (b.kind === "outer" ? { ...b, kind: "inner" } : b));
   }, [scene, out, only, outside, cut, above, room, pillars, FH]);
   const pieces = useMemo(() => real.filter((p) => outside || (p.floor === only && (!p.over || above || !!room) && (!cut || p.over || (!p.tall && p.low < 0.95)))), [real, only, outside, above, room, cut]);
-  const dressing = useMemo(() => (outside ? out.shapes : []), [out, outside]);
+  const dressing = useMemo(() => (outside ? out.shapes : only === 0 || room ? out.garden.filter((g) => !g.floor) : []), [out, outside, only, room]);
   if (!plan.rooms.length) return <p className="empty">{t("noRooms")}</p>;
   const { width_m: W, depth_m: D, road_sides } = plan.plot, road = road_sides[0], reach = Math.max(W, D), front = FRONT[road], [fx, fz] = front;
   const shown = <T extends { floor: number }>(x: T) => outside || x.floor === only;
   const base = (outside ? 0 : only!) * FH, light = reach * 0.8 + 4, foot = room && view.drawing.footprints[only ?? 0];
+  // one open floor fills the picture; the garden around the ground floor stays in it
+  const f = outside ? undefined : view.drawing.footprints[only!], mid = f ? [f[0] + f[2] / 2 - W / 2, D / 2 - f[1] - f[3] / 2] : [0, 0], span = f ? Math.min(reach, Math.max(f[2], f[3]) * (only ? 1.25 : 1.45)) : reach;
   const save = () => {
     const url = take.current?.();
     if (url) Object.assign(document.createElement("a"), { href: url, download: `${view.name || "BuildRight"} 3D.jpg` }).click();
@@ -162,7 +164,7 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
           <directionalLight color={evening ? "#ffab7a" : "#fff1da"} position={[(fx * 1.2 - fz * 0.75) * reach, reach * (evening ? 0.55 : 1.35) + base, (fz * 1.2 + fx * 0.75) * reach]} intensity={evening ? 0.75 : 2.7} castShadow shadow-mapSize={[2048, 2048]} shadow-normalBias={0.04} shadow-bias={-0.0003}>
             <orthographicCamera attach="shadow-camera" args={[-light, light, light, -light, 0.5, reach * 5 + 20]} />
           </directionalLight>
-          {room ? <Standing room={room} view={view} floorHeight={FH} /> : <Controls reach={reach} road={road} height={(only ?? plan.floors - 1) * FH + FH} floor={only} />}
+          {room ? <Standing room={room} view={view} floorHeight={FH} /> : <Controls reach={span} road={road} height={(only ?? plan.floors - 1) * FH + FH} floor={only} x={mid[0]} z={mid[1]} />}
           {(outside || room) && <Town view={view} evening={evening} />}
           {(outside || room || only === 0) && <Ground at={[0, GROUND, 0]} size={[W, D]} colour="#7fa650" pattern="grass" />}
           <Boxes list={list} style={style} />

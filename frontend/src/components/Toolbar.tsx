@@ -19,6 +19,14 @@ export function Toolbar({ view, openFittings }: { view: View; openFittings: () =
   const win = plan.windows.find((w) => w.id === selected);
   const k = unit === "ft" ? 0.3048 : 1;
   const item = view.interior?.items.find((i) => i.id === selected);
+  const thing = view.drawing.yard.find((f) => f.id === selected);
+  if (thing) return (
+    <div className="tools">
+      <strong>{thing.name}</strong><span className="num">{Math.round(thing.rect[2] * 1000)} × {Math.round(thing.rect[3] * 1000)} mm</span>
+      <button className="danger" disabled={busy} onClick={() => operate({ op: "remove_feature", params: { target: thing.id } })}>{t("remove")}</button>
+      <button className="quiet" onClick={() => select(null)}>{t("close")}</button>
+    </div>
+  );
   if (item) {
     const r = plan.rooms.find((q) => q.id === item.room)!;
     const choices = view.interior!.choices[item.room].filter((c) => c.part === item.kind || (item.kind === "counter" && c.part === "cabinets"));
@@ -36,7 +44,7 @@ export function Toolbar({ view, openFittings }: { view: View; openFittings: () =
     const o = (door ?? win)!, r = plan.rooms.find((q) => q.id === o.room)!;
     return (
       <div className="tools">
-        <strong>{t(door ? (door.kind === "gate" ? "carOpening" : "doorsTitle") : "windowsTitle")}: {roomName(plan, r, lang)}</strong><span className="num">{Math.round(o.width * 1000)} × {Math.round(o.height * 1000)} mm</span>
+        <strong>{t(door ? (door.kind === "gate" ? "carOpening" : door.kind === "open" ? "openWay" : door.kind === "glass" ? "glassDoor" : "doorsTitle") : "windowsTitle")}: {roomName(plan, r, lang)}</strong><span className="num">{Math.round(o.width * 1000)} × {Math.round(o.height * 1000)} mm</span>
         {door?.kind === "door" && <>
           <button disabled={busy} onClick={() => operate({ op: "set_door_swing", params: { door: door.id, hinge: door.hinge === "left" ? "right" : "left" } })}>{t("flipHinge")}</button>
           <span className="walls"><span>{t("opens")}</span>{(["in", "out"] as const).map((s) => <button key={s} disabled={busy} aria-pressed={door.swing === s} onClick={() => door.swing !== s && operate({ op: "set_door_swing", params: { door: door.id, swing: s } })}>{t(s === "in" ? "inside" : "outside")}</button>)}</span>
@@ -78,6 +86,7 @@ export function Toolbar({ view, openFittings }: { view: View; openFittings: () =
       <span className="tools-label">{t("addRoom")}</span>
       {KINDS.filter((x) => floor === 0 || x !== "parking").map((x) => <button key={x} disabled={busy} onClick={() => operate({ op: "add_room", params: { type: x, floor } })}>{kindName(x, lang)}</button>)}
       {plan.floors < 3 && floor === plan.floors - 1 && <button disabled={busy} onClick={async () => { await operate({ op: "set_floors", params: { floors: plan.floors + 1 } }); }}>+ {t("floor")} {plan.floors}</button>}
+      {plan.rooms.length > 0 && <button className="another" disabled={busy} title={t("anotherWhy")} onClick={() => operate({ op: "new_design", params: {} })}>{t("another")}</button>}
     </div>
   );
 }

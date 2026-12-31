@@ -1,5 +1,5 @@
 # fit_en.yaml in Tamil. Both files need the same keys.
-kinds: {bed: கட்டில், bedside: கட்டில் பக்க மேசை, wardrobe: அலமாரி, study: படிப்பு மேசை, dresser: அலங்கார மேசை, tv: டிவி யூனிட், sofa: சோபா, coffee: காபி மேசை, table: உணவு மேசை, shoes: காலணி அலமாரி,
+kinds: {statue: சிலை, swing: ஊஞ்சல், plant: செடி, fountain: நீரூற்று, bed: கட்டில், bedside: கட்டில் பக்க மேசை, wardrobe: அலமாரி, study: படிப்பு மேசை, dresser: அலங்கார மேசை, tv: டிவி யூனிட், sofa: சோபா, coffee: காபி மேசை, table: உணவு மேசை, shoes: காலணி அலமாரி,
         counter: சமையல் மேடை, fridge: ஃபிரிட்ஜ், washer: சலவை இயந்திரம், toilet: கழிப்பறை, shower: ஷவர், basin: கை கழுவும் தொட்டி, altar: பூஜை மேடை, car: கார், sink: சமையலறை தொட்டி, hob: அடுப்பு, wall_units: மேடைக்கு மேல் அலமாரிகள்}
 parts: {car: கார் வகை, car2: இரண்டாவது கார், bed: கட்டில் அளவு, wardrobe: அலமாரி கதவுகள், toilet: கழிப்பறை வகை, counter: மேடை வடிவம், cabinets: சமையலறை அலமாரிகள், tv: டிவி யூனிட், sofa: சோபா, table: உணவு மேசை, ceiling: கூரை, switches: சுவிட்சுகள்,
         lights: விளக்குகள், floor: தரை டைல்ஸ், feature: ஒரு சுவரின் வடிவமைப்பு, walltiles: சுவர் டைல்ஸ், cladding: முன்கதவு பக்கப் பட்டை, railing: முன் கைப்பிடி, terrace: மொட்டை மாடித் தரை, drive: பாதையும் கார் வழியும்,

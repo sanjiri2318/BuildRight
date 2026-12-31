@@ -4,7 +4,7 @@ from ..schemas.plan import Plan
 from .drawing import DISCLAIMER, floor_name, levels, shapes
 
 COLOURS = {"PLOT": "#5b5a52", "SETBACK": "#2c8a5b", "WALLS": "#24323a", "PILLARS": "#c0392b", "DOORS": "#a8590f", "WINDOWS": "#1f6fa8", "STAIRS": "#7d8f94",
-           "TEXT": "#24323a", "DIMENSIONS": "#5b6b73", "FURNITURE": "#7d8f94", "CEILING": "#b07d2b", "ELECTRICAL": "#24323a", "WIRE_LIGHT": "#d98a00",
+           "TEXT": "#24323a", "DIMENSIONS": "#5b6b73", "FURNITURE": "#7d8f94", "GARDEN": "#3f8f5a", "RAILS": "#7d8f94", "CEILING": "#b07d2b", "ELECTRICAL": "#24323a", "WIRE_LIGHT": "#d98a00",
            "WIRE_POWER": "#b3261e", "SOIL": "#7a4a1e", "WASTE": "#8c7a5a", "DRAIN": "#7a4a1e", "COLD": "#1f6fa8", "HOT": "#c0392b", "PLUMBING": "#24323a"}
 SHADE = {"FURNITURE": "#f7f9f9", "STAIRS": "#f7f6f1"}
 WIDE = {"SOIL": 4, "DRAIN": 4, "WASTE": 2, "COLD": 1, "HOT": 1}

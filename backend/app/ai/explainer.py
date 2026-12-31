@@ -43,7 +43,10 @@ def name(plan: Plan, rid: str, lang: str) -> str:
         return r.label
     if rid == "stair_roof":
         return text(lang)["rooms"][rid]
-    same = [q for q in plan.rooms if q.type == r.type]
+    if use := r.style.get("use"):
+        same = [q.id for q in plan.rooms if q.style.get("use") == use]
+        return kind_name(use, lang) + (f" {same.index(rid) + 1}" if len(same) > 1 else "")
+    same = [q for q in plan.rooms if q.type == r.type and not q.style.get("use")]
     return kind_name(r.type, lang) + (f" {rid.split('_')[1]}" if len(same) > 1 and not r.auto else "")
 
 
@@ -78,7 +81,13 @@ def describe(op: Operation, lang: str) -> str:
         return _painted(op.op, p, lang)
     if op.op == "set_terrace_stairs":
         return text(lang)["ops"][op.op][p.get("place", "outside")]
-    if op.op == "add_room":
+    if op.op == "change_room":
+        return _changed(p, lang)
+    if op.op == "add_feature":
+        p = {"what": thing(p.get("kind", ""), p.get("style", ""), lang)}
+    elif op.op == "remove_feature":
+        p = {"target": thing(re.sub(r"_\d+$", "", p.get("target", "")), "", lang)}
+    elif op.op == "add_room":
         p = {"count": f"{p['count']} x " if p.get("count", 1) > 1 else "", "room": kind_name(p.get("type", ""), lang)}
     else:
         p = {k: id_name(v, lang) if isinstance(v, str) and k != "label" else v for k, v in p.items()} | {"unit": p.get("unit", "ft")}
@@ -86,6 +95,55 @@ def describe(op: Operation, lang: str) -> str:
         return text(lang)["ops"][op.op].format(**p)
     except (KeyError, IndexError, ValueError):
         return op.op.replace("_", " ")
+
+
+def thing(kind: str, style: str, lang: str) -> str:
+    """Something in the garden, or a statue, by its name."""
+    t = text(lang)["things"]
+    return t.get(style if kind == "statue" else kind) or t.get(kind, kind)
+
+
+def _changed(p: dict, lang: str) -> str:
+    t = text(lang)
+    what = [t["wish"][k if v is True or k == "balcony" else f"{k}_{v}"] for k, v in p.items() if k != "target" and v not in (False, None) and (k if v is True or k == "balcony" else f"{k}_{v}") in t["wish"]]
+    return f"{id_name(p.get('target', ''), lang)}: {', '.join(what)}" if what else t["ops"]["change_room"].format(target=id_name(p.get("target", ""), lang))
+
+
+def wishes(plan: Plan, lang: str) -> list[str]:
+    """What the user asked for that the finished house does not have, in words."""
+    from ..ops.features import unmet
+    t = text(lang)
+    out = []
+    for what, i in unmet(plan):
+        if what == "feature":
+            f = next(f for f in plan.features if f.id == i)
+            out.append(t["unmet"]["feature"].format(what=thing(f.kind, f.style, lang)))
+        else:
+            out.append(t["unmet"][what.split("_")[0]].format(room=name(plan, i, lang), side=t["wish"].get(what, "")))
+    return list(dict.fromkeys(out))
+
+
+def granted(plan: Plan, lang: str) -> list[str]:
+    """What the user asked for and got, one phrase for each room or thing."""
+    from ..ops.features import unmet
+    t, missed = text(lang)["wish"], set(unmet(plan))
+    out = []
+    for r in plan.rooms:
+        if r.auto or r.attached_to:
+            continue
+        own = {q.style.get("use") or q.type: q for q in plan.rooms if q.attached_to == r.id}
+        got = [t[f"side_{r.side}"]] if r.side and (f"side_{r.side}", r.id) not in missed else []
+        if r.style.get("look"):
+            got.append(t[f"look_{r.style['look']}"])
+        got += [t[k] for k in ("open", "wide") if getattr(r, k) and (k, r.id) not in missed]
+        if "dressing" in own:
+            got.append(t["l_shape"])
+        if b := own.get("balcony"):
+            got.append(t["opposite" if b.opposite and ("opposite", b.id) not in missed else "balcony"])
+        if got and not (r.type == "stair" and r.floor):
+            out.append(f"{kind_name('stair', lang) if r.type == 'stair' else name(plan, r.id, lang)} ({', '.join(got)})")
+    out += [text(lang)["things"]["garden"]] if plan.garden else []
+    return out + [say("on_terrace", lang, what=thing(f.kind, f.style, lang)) if f.roof else thing(f.kind, f.style, lang) for f in plan.features if f.w]
 
 
 def _fitting(name: str, p: dict, lang: str) -> str:
@@ -107,6 +165,8 @@ def _painted(name: str, p: dict, lang: str) -> str:
         known = next((t["paints"][name][0] for _, name, shade in HUES if shade == p.get("colour")), p.get("colour"))
         return f"{what}: {known or t['chat']['back']}"
     out = [t["chat"]["house_paint"].format(name=t["paints"][p["paint"]][0])] if p.get("paint") in t["paints"] else []
+    if p.get("look"):
+        out.append(text(lang)["say"]["look_set"].format(look=text(lang)["looks"].get(p["look"], p["look"])))
     return "; ".join(out + [f"{t['parts'][k]}: {t['choices'].get(k, {}).get(v, v)}" for k, v in p.items() if k != "paint" and k in t["parts"]])
 
 

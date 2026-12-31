@@ -125,6 +125,15 @@ form.leave { display: grid; gap: 12px; }
 .room.on { fill: #bfe3dc; }
 .wall { fill: var(--ink); pointer-events: none; }
 .pillar { fill: var(--oxide); }
+.wall.rail { fill: #dfe6e6; stroke: var(--ink); stroke-width: .03; }
+.u-balcony, .u-sitout { fill: #eef4ec; }
+.opening.open .gap { fill: #fbfaf6; stroke: var(--soft); stroke-width: .02; stroke-dasharray: .1 .08; }
+.opening.glass line { stroke: #1f6fa8; stroke-width: .05; }
+.plant { pointer-events: none; } .plant circle { fill: #cfe3c0; stroke: #6d9a5b; stroke-width: .02; } .plant circle:last-child { fill: #b4d2a0; } .plant.flower circle:last-child { fill: #e58aa9; stroke: none; } .plant.tree circle { fill: #bfdcae; }
+.yard { cursor: pointer; } .yard rect, .yard ellipse, .yard line { stroke: #5d7f72; stroke-width: .025; fill: #fff; }
+.y-pond ellipse, .y-pool rect, .y-fountain ellipse, .y-well ellipse { fill: #e2ddd0; } .y-pond ellipse:nth-of-type(2), .y-pool rect:nth-of-type(2), .y-fountain ellipse:nth-of-type(2), .y-well ellipse:nth-of-type(2) { fill: #b5dbe8; }
+.y-tree ellipse { fill: #b4d2a0; } .y-swing rect, .y-bench rect, .y-gazebo rect { fill: #ead9bf; } .y-statue rect { fill: #efe9dc; } .y-tulsi ellipse { fill: #9cc285; }
+.yard.on rect, .yard.on ellipse { stroke: var(--tile); stroke-width: .06; } .yard-name { font-weight: 600; fill: #35564a; pointer-events: none; text-anchor: middle; }
 .gap { fill: #fff; }
 .opening { cursor: pointer; }
 .opening.window line { stroke: #1f6fa8; stroke-width: .045; }

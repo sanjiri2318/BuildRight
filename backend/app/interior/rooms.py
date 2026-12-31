@@ -13,6 +13,11 @@ class Furnish:
         self.space = Space(plan, room)
         self.notes: list[tuple[str, str]] = []             # (what happened, fitting)
         self.kinds = [k for k in [*c.USUAL.get(room.type, ()), *room.extra] if k not in room.without]
+        dressed = {r.attached_to for r in plan.rooms if r.style.get("use") == "dressing"}
+        if room.style.get("use") == "dressing":                 # the cupboards of the bedroom stand here
+            self.kinds = ["wardrobe", "dresser"]
+        elif room.id in dressed and "wardrobe" in self.kinds:
+            self.kinds.remove("wardrobe")
 
     def style(self, part: str) -> str:
         return self.room.style.get(part) or c.STYLES[part][1][0]
@@ -34,6 +39,7 @@ class Furnish:
 
     def run(self) -> tuple[list[Spot], list[tuple[str, str]]]:
         got = getattr(self, "_" + self.room.type, lambda: [])()
+        self.standing(got)
         for kind in self.kinds:
             if not any(s.kind == kind for s in got):
                 self.notes.append(("left_out", kind))
@@ -45,6 +51,37 @@ class Furnish:
             if part in c.STYLES and self.chosen(part) and self.chosen(part) != s.style:
                 self.notes.append(("other_style", s.kind))
         return got, self.notes
+
+    def standing(self, got: list[Spot]) -> None:
+        """Statues, swings and plants the user asked for. Less needed furniture makes way for them."""
+        sp = self.space
+        for f in self.plan.features:
+            if not f.inside or f.room != self.room.id or f.kind not in c.STANDING:
+                continue
+            sizes, high, front, gap = c.STANDING[f.kind]
+            aim = _middle_of(self.plan, f, self.room)
+            options = [s for i, (w, d) in enumerate(sizes) for g in dict.fromkeys((gap, 0)) for s in sp.spots(
+                f.kind, f.style, w, d, high, front, gap=g, walls=f.wall or "NSEW", more={"feature": f.id},
+                cost=lambda s, i=i, aim=aim, high=high: i * 0.8 + _away(s.bodies[0], aim) / 700 + (1.5 if sp.has_window(s.wall, s.at, s.at + s.w, high) else 0))][:400]
+            kept = list(got)
+            for gone in (None, "coffee", "shoes", "tv", "sofa", "table"):
+                got[:] = [s for s in got if s.kind != gone]
+                if self.add(got, options):
+                    break
+            else:
+                got[:] = kept
+
+    def _passage(self) -> list[Spot]:
+        if "wardrobe" not in self.kinds:
+            return []
+        out = []
+        for k in [self.chosen("wardrobe")] if self.chosen("wardrobe") else ["hinged", "sliding"]:
+            for w in (2400, 2100, 1800, 1500, 1200, 900):
+                out += self.spots("wardrobe", k, w, c.WARDROBE_DEPTH[k], 2100, c.WARDROBE_FRONT[k], cost=lambda s, w=w, k=k: (2400 - w) / 200 + 3 * (k == "sliding"))
+        got = self.best([("wardrobe", _thin(out))])
+        self.add(got, [s for w, d in ((900, 450), (750, 400)) for s in self.spots("dresser", "", w, d, 1750, 600)])
+        self.kinds = [k for k in self.kinds if k != "dresser" or any(s.kind == k for s in got)]
+        return got
 
     def best(self, groups: list[tuple[str, list[Spot]]], pair=lambda a, b: 0.0) -> list[Spot]:
         """All of them if possible; otherwise leave out the last ones first."""
@@ -390,6 +427,20 @@ class Furnish:
             self.notes.append(("left_out", "hob"))
             return
         counter.more |= {"sink": best[1], "hob": best[2]}
+
+
+def _middle_of(plan: Plan, f, room: Room) -> tuple[int, int]:
+    """The place a statue or swing should be near, in millimetres."""
+    by = {r.id: r for r in plan.rooms}
+    near = [by[i] for i in (f.between or [f.near]) if i in by]
+    x, y = room.x + room.w / 2, room.y + room.h / 2
+    if near:
+        x, y = (sum(min(max(p, r.x if k else r.y), r.x + r.w if k else r.y + r.h) for r in near) / len(near) for k, p in ((1, x), (0, y)))
+    return mm(x), mm(y)
+
+
+def _away(r, p: tuple[int, int]) -> float:
+    return abs((r[0] + r[2]) / 2 - p[0]) + abs((r[1] + r[3]) / 2 - p[1])
 
 
 def _clip(a, b):

@@ -76,6 +76,21 @@ const LOOK: Record<string, string> = {
 };
 const same: Record<string, string> = { "walltiles:athangudi": "floor:athangudi", "cladding:brick": "feature:brick", "cladding:stone": "feature:stone", "terrace:terracotta": "floor:terracotta", "terrace:athangudi": "floor:athangudi", "terrace:stone": "floor:stone", "drive:stone": "floor:stone", "drive:checks": "floor:checks" };
 
+const HOUSES = ["modern", "traditional", "classic", "minimal", "tropical"] as const;
+/** The character of the outside, drawn as a small house front in the colours of this house. */
+function Front({ look, c }: { look: (typeof HOUSES)[number]; c: Colours }) {
+  const box = (x: number, y: number, w: number, h: number, fill: string) => <rect x={x} y={y} width={w} height={h} fill={fill} />;
+  return <svg viewBox="0 0 60 40" preserveAspectRatio="xMidYMid slice" className="swatch" aria-hidden="true">
+    {box(0, 0, 60, 40, "#cfe3ee")}{box(0, 35, 60, 5, "#9db07c")}{box(8, 11, 44, 25, c.outer)}
+    {look === "modern" && <>{box(24, 4, 12, 32, c.second)}{box(6, 9, 48, 2.4, c.trim)}</>}
+    {look === "traditional" && <><path d="M3 14L12 4H48L57 14Z" fill="#a9502f" /><path d="M4 25H56L53 21H7Z" fill="#a9502f" />{[12, 21, 38, 47].map((x) => <rect key={x} x={x} y="25" width="1.8" height="11" fill="#6b4a32" />)}</>}
+    {look === "classic" && <><path d="M18 11L30 3L42 11Z" fill={c.trim} />{box(6, 9.5, 48, 3, c.trim)}{[19, 25, 34, 40].map((x) => <rect key={x} x={x} y="12" width="2" height="24" fill="#fff" />)}</>}
+    {look === "minimal" && box(3, 9, 54, 1.6, c.trim)}
+    {look === "tropical" && <>{box(2, 8, 56, 3, "#8a5a30")}{[40, 42.5, 45, 47.5, 50].map((x) => <rect key={x} x={x} y="11" width="1.2" height="25" fill="#8a5a30" />)}<circle cx="6" cy="31" r="5" fill="#4f8436" /><circle cx="24" cy="12" r="2.4" fill="#5f9440" /><circle cx="29" cy="12.6" r="2.8" fill="#4f8436" /></>}
+    {box(27, 25, 6, 11, "#5d3a20")}{box(12, 17, 8, 8, "#5f8fa3")}{look !== "tropical" && box(41, 17, 8, 8, "#5f8fa3")}
+  </svg>;
+}
+
 /** The choices for one part as small pictures. */
 function Tray({ choice, pick }: { choice: Choice; pick: (value: string) => void }) {
   const busy = useStore((s) => s.busy);
@@ -91,7 +106,7 @@ const LOOKS_OF_ROOM = ["floor", "feature", "walltiles", "ceiling", "lights"];
 
 /** Colours, tiles, wall designs and outside finishes, for the whole house and for each room. */
 export function ColoursPanel({ view }: { view: View }) {
-  const { operate, lang, selected, select, floor, setFloor } = useStore(), t = useT(), { plan, interior: fit } = view, [mine, setMine] = useState("#3f7f74");
+  const { operate, busy, lang, selected, select, floor, setFloor } = useStore(), t = useT(), { plan, interior: fit } = view, [mine, setMine] = useState("#3f7f74");
   if (!fit) return <p className="note">{t("noFittings")}</p>;
   const { finish } = fit, set = (params: Record<string, unknown>) => operate({ op: "set_finish", params });
   const room = plan.rooms.find((r) => r.id === selected) ?? plan.rooms.find((r) => r.id === fit.items.find((i) => i.id === selected)?.room), rooms = plan.rooms.filter((r) => fit.choices[r.id]?.some((c) => c.part === "floor"));
@@ -101,6 +116,8 @@ export function ColoursPanel({ view }: { view: View }) {
   const design = room && fit.choices[room.id]?.find((c) => c.part === "feature")?.value;
   return (
     <div className="colours">
+      <h2>{t("lookTitle")}</h2>
+      <div className="paints three" role="group" aria-label={t("lookTitle")}>{HOUSES.map((k) => <button key={k} disabled={busy} aria-pressed={(finish.look ?? "modern") === k} onClick={() => finish.look !== k && set({ look: k, ...(finish.paint !== "own" && { paint: finish.paint }) })}><Front look={k} c={finish} /><span>{t(`look_${k}`)}</span></button>)}</div>
       <h2>{t("colourSets")}</h2><p className="note">{t("colourSetsNote")}</p>
       <PaintSets view={view} />
       <h2>{t("ownColours")}</h2>

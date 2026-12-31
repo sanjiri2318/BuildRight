@@ -43,6 +43,11 @@ class Room(BaseModel):
     placed: dict[str, Place] = {}    # fittings the user put somewhere
     without: list[str] = []          # fittings the user does not want
     extra: list[str] = []            # fittings the user added
+    side: Literal["left", "right", "front", "back", "middle"] | None = None      # where the user wants it, as people see it when they come in
+    near: str | None = None          # the room it should be close to
+    open: bool = False               # a kitchen or stairs with no wall towards the hall
+    opposite: bool = False           # a balcony that has to face the door of its room
+    wide: bool = False               # a car space with more room around the car
 
 
 class Door(BaseModel):
@@ -54,7 +59,7 @@ class Door(BaseModel):
     height: float = 2.1
     hinge: Literal["left", "right"] = "left"    # seen from inside the room, facing the door
     swing: Literal["in", "out"] = "in"
-    kind: Literal["door", "gate"] = "door"
+    kind: Literal["door", "gate", "open", "glass"] = "door"      # open: no wall there at all. glass: a sliding door to a balcony
     to: str | None = None            # room on the other side; None is outside
     auto: bool = True
     turned: bool = False             # the user chose how it opens
@@ -88,6 +93,31 @@ class Wall(BaseModel):
     floor: int
     outer: bool
     along: Literal["x", "y"]
+    rail: bool = False               # the open side of a balcony: a handrail, not a wall
+
+
+class Feature(BaseModel):
+    """Something with a place of its own: in the garden, or standing in a room. The user says what and roughly where.
+    BuildRight works out the exact place each time the house changes. w is 0 when there is no space for it."""
+    id: str
+    kind: str
+    style: str = ""
+    inside: bool = False
+    roof: bool = False               # on the terrace
+    side: Literal["left", "right", "front", "back", "middle"] | None = None
+    behind: str | None = None        # another feature, seen from the road
+    within: str | None = None        # stands in the middle of another feature
+    between: list[str] = []          # two rooms
+    near: str | None = None          # a room or another feature
+    want_room: str | None = None     # the room it has to stand in
+    room: str | None = None          # the room it stands in now
+    wall: Side | None = None         # the wall at its back
+    x: float = 0
+    y: float = 0
+    w: float = 0
+    h: float = 0
+    tall: float = 0
+    floor: int = 0
 
 
 class OutsideStair(BaseModel):
@@ -134,6 +164,8 @@ class Finish(BaseModel):
     railing: Literal["glass", "steel", "jali", "wall"] = "glass"
     terrace: Literal["cool", "terracotta", "athangudi", "stone"] = "cool"
     drive: Literal["paver", "stone", "checks", "concrete"] = "paver"
+    look: Literal["modern", "traditional", "classic", "minimal", "tropical"] = "modern"      # the character of the outside
+    asked: bool = False             # the user named the look, so another design keeps it
 
 
 class Drawn(BaseModel):
@@ -166,6 +198,10 @@ class Plan(BaseModel):
     drawn: list[Drawn] = []                               # one for each floor when the house came from a drawing
     links: list[Link] = []
     exact: bool = False                                   # the drawing had measurements
+    features: list[Feature] = []
+    garden: bool = False                                  # green on every side of the house
+    variant: int = 0                                      # another design of the same house
+    scheme: dict | None = None                            # how the rooms are put together, so that a small change does not move them all
     walls: list[Wall] = []
     columns: list[Column] = []
     version: int = 0

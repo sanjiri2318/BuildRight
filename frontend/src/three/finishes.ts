@@ -18,7 +18,7 @@ export function wallFaces(view: View): Box[] {
   const { plan, drawing, interior: fit } = view, FH = drawing.floor_height, H = FH - SLAB, ox = plan.plot.width_m / 2, oz = plan.plot.depth_m / 2, out: Box[] = [], base = fit?.finish;
   if (!base) return out;
   for (const r of plan.rooms) {
-    const paint = surface("room", r.style?.colour ?? base.inside, 0.88), chosen = picked(view, r.id, "feature"), design = DESIGNS[chosen ?? ""], tiles = WALL_TILES[picked(view, r.id, "walltiles") ?? ""];
+    const open = ["balcony", "sitout"].includes(r.style?.use ?? ""), paint = open && !r.style?.colour ? surface("plaster", base.outer, 0.88) : surface("room", r.style?.colour ?? base.inside, 0.88), chosen = picked(view, r.id, "feature"), design = DESIGNS[chosen ?? ""], tiles = WALL_TILES[picked(view, r.id, "walltiles") ?? ""];
     for (const s of SIDES) {
       const flat = s === "N" || s === "S", at = { N: r.y + r.h, S: r.y, E: r.x + r.w, W: r.x }[s], [from, to] = flat ? [r.x, r.x + r.w] : [r.y, r.y + r.h], inwards = s === "N" || s === "E" ? -1 : 1;
       /** From the room, the near side of a wall or an opening lies on the edge of the room. */
@@ -41,7 +41,7 @@ export function wallFaces(view: View): Box[] {
         }
         put(left, b, low, high, kind, thick);
       };
-      const bare = plan.walls.filter((w) => w.floor === r.floor && (w.along === "x") === flat && beside([w.x, w.y, w.w, w.h])).map((w) => (flat ? [w.x, w.x + w.w] : [w.y, w.y + w.h])).map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b - a > 0.004).sort((p, q) => p[0] - q[0]);
+      const bare = plan.walls.filter((w) => !w.rail && w.floor === r.floor && (w.along === "x") === flat && beside([w.x, w.y, w.w, w.h])).map((w) => (flat ? [w.x, w.x + w.w] : [w.y, w.y + w.h])).map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b - a > 0.004).sort((p, q) => p[0] - q[0]);
       const spans: number[][] = [];                                                                               // a wall may be made of parts that overlap at a corner
       for (const [a, b] of bare) { const last = spans[spans.length - 1]; if (last && a < last[1] + 0.002) last[1] = Math.max(last[1], b); else spans.push([a, b]); }
       const main = design && fit.features[r.id] === s ? surface(design[0], r.style?.feature_colour ?? design[1] ?? base.accent, design[2]) : paint;

@@ -53,7 +53,7 @@ export const useStore = create<State>((set, get) => {
     },
     clearError: () => set({ error: null }),
     show: (view) => set((s) => {
-      const ids = new Set([...view.plan.rooms, ...view.plan.doors, ...view.plan.windows, ...(view.interior?.items ?? [])].map((x) => x.id));
+      const ids = new Set([...view.plan.rooms, ...view.plan.doors, ...view.plan.windows, ...(view.interior?.items ?? []), ...view.drawing.yard].map((x) => x.id));
       return { view, selected: s.selected && ids.has(s.selected) ? s.selected : null, floor: Math.min(s.floor, view.plan.floors - (view.plan.terrace ? 0 : 1)) };
     }),
     load: async (id) => {

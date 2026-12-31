@@ -113,7 +113,7 @@ def view(plan: Plan, lang: str) -> dict | None:
     for i in d.items:
         s = i.spot
         x0, y0, x1, y1 = (min(b[0] for b in s.bodies), min(b[1] for b in s.bodies), max(b[2] for b in s.bodies), max(b[3] for b in s.bodies))
-        items.append({"id": i.id, "kind": s.kind, "style": s.style, "room": i.room.id, "floor": i.room.floor, "name": t["kinds"][s.kind], "detail": detail(i, lang),
+        items.append({"id": i.id, "kind": s.kind, "style": s.style, "room": i.room.id, "floor": i.room.floor, "name": explainer.thing(s.kind, s.style, lang) if s.kind == "statue" else t["kinds"][s.kind], "detail": detail(i, lang),
                       "w": _m(s.w), "d": _m(s.d), "h": _m(s.h), "wall": s.wall, "offset": _m(s.at), "rect": [_m(x0), _m(y0), _m(x1 - x0), _m(y1 - y0)],
                       "movable": s.kind not in ("bedside", "coffee", "counter", "car"),
                       "art": [_shape(a) for a in i.art], "parts": [_shape(("", *p[:6]))[1:] + [p[6]] for p in i.parts]})
@@ -172,7 +172,7 @@ def said(plan: Plan, ops: list[Operation], lang: str) -> list[str]:
             missed = [explainer.name(plan, r.id, lang) for r in rooms if r.style.get(part) != choice]
             out.append(t["chat"]["set"].format(part=t["parts"][part], rooms=", ".join(dict.fromkeys(done)), choice=t["choices"][part][choice]))
             out += [t["chat"]["some"].format(rooms=", ".join(missed))] if missed else []
-        elif op.op in ("set_finish", "set_colour"):
+        elif op.op in ("set_finish", "set_colour") and set(p) != {"look"}:
             out.append(explainer.describe(op, lang) + ".")
         elif op.op == "add_item" and (item := d.of(p["room"], p["kind"])):
             out.append(t["chat"]["added"].format(item=t["kinds"][p["kind"]], room=explainer.name(plan, p["room"], lang), size=f"{item.spot.w} × {item.spot.d}"))

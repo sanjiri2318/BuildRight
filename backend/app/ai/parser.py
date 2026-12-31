@@ -7,6 +7,7 @@ from ..schemas.operations import Operation
 from ..schemas.plan import Plan
 from . import fittings
 from .explainer import kind_name, say
+from ..geometry.plot import seen_from
 
 KIND_WORDS = {
     "bathroom": r"bath\s*rooms?|toilets?|wash\s*rooms?|rest\s*rooms?|baths?|குளியல\S*|கழிப்ப\S*|கழிவறை\S*|பாத்ரூம\S*",
@@ -84,7 +85,7 @@ class Parser:
     def __init__(self, plan: Plan, selected: str | None, lang: str):
         self.lang, self.selected = lang, selected
         self.rooms = [(r.id, r.type, r.label, r.floor) for r in plan.rooms if not r.auto]
-        self.floors = plan.floors
+        self.floors, self.road = plan.floors, plan.plot.road_sides[0]
         self.empty = not self.rooms
         self.ops: list[Operation] = []
         self.later: str | None = None       # asked when nothing else came of the message
@@ -178,6 +179,9 @@ class Parser:
                 return False                     # stairs between floors
             if len(self.mentions(t)):
                 return self.new_rooms(way.sub(" ", t))
+            plain = r"\b(?:add|need|want|have|give|make|with|and|the|please|also|open|for|house|home|provide|include|big|small)\b|வேண்டும்|வேணும்|சேர்|வை\S*"
+            if re.search(r"\w{3,}", re.sub(plain, " ", way.sub(" ", t), flags=re.I)):
+                return False                     # something for the terrace, not the way up to it
             self.later = say("stairs_where", self.lang)
             return True
         self.op("set_terrace_stairs", place="inside" if inside else "outside")
@@ -351,7 +355,7 @@ class Parser:
         if not _has(t, r"\bmove\b|\bshift\b|\bput\b|\bplace\b|நகர்த்த|கொண்டு\s*(?:போ|வா)"):
             return False
         found = self.mentions(t)
-        side = _side(t)
+        side = _side(t) or self._seen(t)
         rid = self.target(t)
         if len(found) > 1:
             self.op("move_room", target=rid, near=self.resolve(*found[1][:2]))
@@ -361,6 +365,12 @@ class Parser:
             raise Ask("Where should it go: north, south, east, west, or beside another room?" if self.lang == "en"
                       else "எங்கே நகர்த்த வேண்டும்: வடக்கு, தெற்கு, கிழக்கு, மேற்கு, அல்லது வேறொரு அறை அருகில்?")
         return True
+
+    def _seen(self, t: str) -> str | None:
+        """Left, right, front and back as people see them when they come in, as a compass side."""
+        words = {"left": r"\bleft\b|இடது", "right": r"\bright\b|வலது", "front": r"\bfront\b|முன்", "back": r"\bback\b|\brear\b|பின்"}
+        at = next((k for k, w in words.items() if _has(t, w)), None)
+        return at and next(s for s in "NSEW" if seen_from(self.road, s) == at)
 
     def resize(self, t):
         size = re.search(rf"{NUM}\s*{UNIT}?\s*(?:x|by|\*|×)\s*{NUM}", t, re.I)

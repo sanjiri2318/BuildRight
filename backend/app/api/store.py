@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..ai import explainer
-from ..geometry import build, metrics, terrace
+from ..geometry import build, metrics, terrace, yard
 from ..geometry.plot import zone
 from ..interior.view import view as interior_view
 from ..models.db import OperationRow, PlanRow, Project, User
@@ -44,7 +44,8 @@ def save(db: Session, project: Project, plan: Plan, ops: list[Operation], source
     r = PlanRow(project_id=project.id, version=plan.version, floors=plan.floors, plot_json=d["plot"], rooms_json=d["rooms"],
                 openings_json={"doors": d["doors"], "windows": d["windows"]},
                 structure_json={"walls": d["walls"], "columns": d["columns"], "stairs": d["stairs"], "terrace": d["terrace"], "finish": d["finish"],
-                                "drawn": d["drawn"], "links": d["links"], "exact": d["exact"]},
+                                "drawn": d["drawn"], "links": d["links"], "exact": d["exact"],
+                                "features": d["features"], "garden": d["garden"], "variant": d["variant"], "scheme": d["scheme"]},
                 checks_json=[c.model_dump() for c in run_all(plan)])
     r.operations = [OperationRow(seq=i, op_type=o.op, params_json=o.params, source=source) for i, o in enumerate(ops)]
     db.add(r)
@@ -94,7 +95,10 @@ def view(db: Session, project: Project, lang: str) -> dict:
                           "floor": next(r.floor for r in plan.rooms if r.id == o.room), "rect": build.opening_rect(plan, o),
                           "sill": getattr(o, "sill", 0), "height": o.height} for o in [*plan.doors, *plan.windows]],
             "footprints": {str(f): b for f, b in box.items() if b}, "floor_height": values.FLOOR_HEIGHT,
-            "plinth": values.PLINTH, "terrace_label": terrace.label(plan, _tank(fit)) if plan.terrace else None},
+            "plinth": values.PLINTH, "terrace_label": terrace.label(plan, _tank(fit)) if plan.terrace else None,
+            "yard": [{"id": f.id, "kind": f.kind, "style": f.style, "name": explainer.thing(f.kind, f.style, lang), "rect": [f.x, f.y, f.w, f.h], "tall": f.tall, "within": f.within,
+                      "floor": f.floor if f.roof else 0, "art": yard.art(f)} for f in plan.features if not f.inside and f.w],
+            "plants": yard.plants(plan)},
         "areas": {"plot": round(metrics.plot_area(plan), 2), "built": round(metrics.built_area(plan), 2),
                   "by_floor": [round(metrics.built_area(plan, f), 2) for f in range(plan.floors)]},
         "interior": fit, "history": history(db, project, lang), "can_undo": project.version > 0,

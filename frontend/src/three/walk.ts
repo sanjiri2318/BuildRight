@@ -30,6 +30,11 @@ export function buildWorld(view: View, boxes: Box[], leaves: Leaf[], out: Exteri
     if (b.kind === "paver" || b.kind === "step") floors.push(solid(b));
     if (["outer", "rail", "clad", "second", "step", "wood"].includes(b.kind) && (b.kind !== "second" || b.size[1] > 0.4)) solids.push(solid(b));
   }
+  for (const b of out.blocks) solids.push(solid(b));
+  for (const o of view.drawing.openings) if (o.kind === "glass") {                                               // a sliding pane, and one that stays
+    const [x, y, w, h] = o.rect, along = w > h, low = o.floor * FH, half = (a: 0 | 1): Partial<Solid> => (along ? { x0: x + (w / 2) * a - W / 2, x1: x + (w / 2) * (a + 1) - W / 2, z0: D / 2 - y - h * 0.8, z1: D / 2 - y - h * 0.2 } : { x0: x + w * 0.2 - W / 2, x1: x + w * 0.8 - W / 2, z0: D / 2 - y - (h / 2) * (a + 1), z1: D / 2 - y - (h / 2) * a });
+    solids.push({ ...half(1), low, high: low + o.height } as Solid, { ...half(0), low, high: low + o.height, door: `door:${o.id}` } as Solid);
+  }
   for (const t of out.treads) { floors.push({ ...t, low: t.high }); if (t.corners) solids.push({ ...t, low: t.high - 0.05 }); }
   for (const p of out.plants) if (p.tree) solids.push({ x0: p.x - 0.12, x1: p.x + 0.12, z0: p.z - 0.12, z1: p.z + 0.12, low: GROUND, high: 4 });
   const reach = (use: string, box: Box3, more: Partial<Target> = {}) => {
@@ -214,7 +219,7 @@ export function fits(world: World, solids: Solid[], item: string, place: Place):
 
 /** On the road in front of the gate, looking at the front door. */
 export function start(view: View): { x: number; y: number; z: number; yaw: number } {
-  const { width_m: W, depth_m: D, road_sides } = view.plan.plot, road = road_sides[0], door = view.plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? view.plan.doors.find((d) => !d.to);
+  const { width_m: W, depth_m: D, road_sides } = view.plan.plot, road = road_sides[0], door = view.plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? view.plan.doors.find((d) => !d.to && d.kind === "open") ?? view.plan.doors.find((d) => !d.to);
   const o = view.drawing.openings.find((x) => x.id === door?.id), cx = o ? o.rect[0] + o.rect[2] / 2 - W / 2 : 0, cz = o ? D / 2 - o.rect[1] - o.rect[3] / 2 : 0, away = 1.9;
   if (road === "N") return { x: cx, y: GROUND, z: -D / 2 - away, yaw: Math.PI };
   if (road === "S") return { x: cx, y: GROUND, z: D / 2 + away, yaw: 0 };

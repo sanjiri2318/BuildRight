@@ -73,9 +73,9 @@ def poorly_reached(plan: Plan) -> list[Room]:
     """Rooms you can only get to through a room that is not a way through, such as a bedroom or the car space.
     Bedrooms and bathrooms should not open only from the kitchen either."""
     usual, quiet = _reached(plan, NO_WALK_THROUGH), _reached(plan, NO_WALK_THROUGH | {"kitchen"})
-    return [r for r in plan.rooms if r.id not in (quiet if r.type in ("bedroom", "bathroom") else usual)]
+    return [r for r in plan.rooms if r.id not in (quiet if r.type in ("bedroom", "bathroom") else usual) and not (r.type == "passage" and r.attached_to)]
 
 
 def opens_from(plan: Plan, r: Room, kind: str) -> bool:
-    kinds = {q.id: q.type for q in plan.rooms}
+    kinds = {q.id: "bedroom" if q.type == "passage" and q.attached_to else q.type for q in plan.rooms}      # a dressing corner is part of the bedroom
     return any(kind == kinds.get(d.to if d.room == r.id else d.room) for d in plan.doors if r.id in (d.room, d.to))

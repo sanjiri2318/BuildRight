@@ -281,6 +281,8 @@ def label(plan: Plan, tank: tuple[int, int] | None) -> tuple[float, float]:
         x, y = tank[0] / 1000, tank[1] / 1000
         taken.append((x - 0.6, y - 0.6, x + 0.6, y + 0.6))
 
+    taken += [(f.x, f.y, f.x + f.w, f.y + f.h) for f in plan.features if f.roof and f.w]
+
     def free(x: float, y: float) -> float:
         gaps = [math.hypot(max(a - x, 0, x - c), 2 * max(b - y, 0, y - d)) for a, b, c, d in taken]      # words are wider than they are high
         return min(x - t.x, t.x + t.w - x, 2 * (y - t.y), 2 * (t.y + t.h - y), *gaps)

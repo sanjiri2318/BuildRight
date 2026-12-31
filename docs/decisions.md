@@ -72,6 +72,16 @@ and the Sizes tab shows what was used. The checks still say where the drawing br
 **One `.exe` for Windows.** It carries its own Python, so nothing has to be installed. The houses are kept apart from the program, so a newer `.exe` finds them.
 It uses the Edge that is part of Windows for its window, which keeps the file small.
 
+**A whole wish in the user's own words.** `ai/brief.py` turns a long message into rooms, places and things with rules written for this project, in English, Tamil or a mix. It uses no outside service.
+Which room a word belongs to follows from where it stands in the sentence. A wish that is understood but cannot be drawn is named in the answer.
+
+**A house with wishes is planned around its middle.** `geometry/compose.py` puts the hall and stairs in the middle and the other rooms on the sides asked for, tries many arrangements from a fixed seed and keeps the best.
+The same words always give the same house. "Another design" uses another seed. When too much is asked for the plot, a second floor is added, unless the user wants one floor; then exact sizes, dressing corners and balconies are given up, and the answer says so.
+
+**Things on the terrace keep clear of the stairs and the tank.** Water and soil are heavy, so the answer asks the user to have an engineer check the slab. A swimming pool is not put there.
+
+**The "L shape" of a bedroom** is the bedroom with an open dressing corner around its bathroom.
+
 ## Known limits
 - `BuildRight.exe` is not signed, so Windows may warn before the first start. It is for 64-bit Windows 10 and 11.
 - An uploaded drawing must be a house with a rectangular outline. An L-shaped room becomes two rooms, handwriting is often not read, and furniture drawn like walls can be taken for rooms.
@@ -86,7 +96,9 @@ It uses the Edge that is part of Windows for its window, which keeps the file sm
 - Paint and tile colours are examples for the screen, not a maker's shade card.
 - On small or shallow plots some requests do not fit, or a bedroom can only be reached through the kitchen or car space. The check says which. A 30 x 40 ft plot has room
   for 2BHK, parking and an attached bathroom on one floor, but not for a pooja room as well.
-- A large house on a very tight plot can take 10 to 20 seconds to work out.
+- A large house on a tight plot can take 5 to 10 seconds to work out.
+- On a very tight plot a bedroom can end up behind another bedroom, or a hall can be long and narrow. The check names the rooms.
+- A lift, basement, solar panels, courtyard and some other wishes are understood but not drawn; the answer says so.
 - Drawings and the PDF are in English; the list to buy follows the language on screen. A room renamed in Tamil keeps its English room type there.
 - The Tamil text has not been reviewed by a second Tamil speaker.
 - Speech needs a browser that supports it, such as Chrome or Edge. How well it hears Tamil depends on the browser.
