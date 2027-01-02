@@ -24,6 +24,21 @@ test.beforeEach(async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a page from before an update loads itself again, once", async ({ page }) => {
+  let pages = 0;
+  page.on("request", (r) => { if (r.isNavigationRequest()) pages++; });
+  await page.route("**/api/v1/projects*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, headers: { ...r.headers(), "x-app-version": "index-newer.js" } });
+  });
+  await page.getByLabel("Project name").fill("Kept house");
+  await page.getByRole("button", { name: "Show what I can build" }).click();
+  await expect.poll(() => pages).toBe(1);
+  await expect(page.getByText("Kept house").first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(pages).toBe(1);
+});
+
 test("plot, chat, 2D, 3D, changes and downloads", async ({ page }) => {
   test.setTimeout(420_000);                         // a machine without a graphics card draws the 3D slowly
   await page.getByLabel("Project name").fill("Test house");

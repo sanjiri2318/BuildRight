@@ -1,8 +1,10 @@
+import re
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from .api import chat, export, projects, rules
 from .auth import routes as auth
 from .config import settings
@@ -10,6 +12,15 @@ from .models.db import Base, engine
 from .schemas.plan import OpError
 
 STATIC = Path(__file__).parent / "static"
+
+
+@lru_cache
+def page() -> tuple[str, str]:
+    """The page of the web app, and the name of its script, which changes with every version."""
+    file = STATIC / "index.html"
+    html = file.read_text(encoding="utf-8") if file.is_file() else ""
+    found = re.search(r"/assets/(index-[\w-]+\.js)", html)
+    return html, found[1] if found else ""
 
 
 @asynccontextmanager
@@ -22,6 +33,15 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="BuildRight", version="1.0", lifespan=lifespan)
 if settings().cors:
     app.add_middleware(CORSMiddleware, allow_origins=settings().cors, allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def version(request: Request, call_next):
+    """Tells a page that is still open from before an update that there is a newer one."""
+    answer = await call_next(request)
+    if request.url.path.startswith("/api/") and page()[1]:
+        answer.headers["X-App-Version"] = page()[1]
+    return answer
 
 
 @app.exception_handler(OpError)
@@ -48,10 +68,10 @@ def web(path: str):
     if path.startswith("api/"):
         return JSONResponse({"detail": "Not found"}, status_code=404)
     file = (STATIC / path).resolve()
-    if path and file.is_relative_to(STATIC.resolve()) and file.is_file():
+    if path and path != "index.html" and file.is_relative_to(STATIC.resolve()) and file.is_file():
         if path.startswith("assets/"):       # their names change with their contents, so browsers and hosts may keep them
             return FileResponse(file, headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
         return FileResponse(file, headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"})
-    if (STATIC / "index.html").is_file():
-        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    if page()[0]:                            # never from a cache: two versions have the same size, so a host can take the new page for the old one
+        return HTMLResponse(page()[0], headers={"Cache-Control": "no-store"})
     return JSONResponse({"detail": "The web app is not built yet. See the README."}, status_code=404)

@@ -14,6 +14,18 @@ export const session = {
   onLogout(f: () => void) { onLogout = f; },
 };
 
+/** After an update a page that was open before it, or that a browser kept, does not know the new things. It loads itself again, once for each version. */
+export function stale(now: string | null, scripts: string[]): boolean {
+  const mine = scripts.map((s) => /\/assets\/(index-[\w-]+\.js)/.exec(s)?.[1]).find((s) => s);
+  return !!now && !!mine && now !== mine;
+}
+function renew(r: Response) {
+  const now = r.headers.get("X-App-Version");
+  if (!stale(now, [...document.scripts].map((s) => s.src)) || sessionStorage.getItem("br_version") === now) return;
+  sessionStorage.setItem("br_version", now!);
+  location.reload();
+}
+
 async function raw(method: string, path: string, body?: unknown): Promise<Response> {
   let r: Response;
   try {
@@ -25,6 +37,7 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
   } catch {
     throw new ApiError("offline", 0);
   }
+  if (path.startsWith("/projects") && !path.includes("/export")) renew(r);   // not in the middle of a login or a download
   if (r.ok) return r;
   if (r.status === 401 && token) { session.set(""); onLogout(); }
   const d = await r.json().catch(() => ({}));

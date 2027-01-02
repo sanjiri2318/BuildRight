@@ -35,7 +35,7 @@ export function ChatPanel() {
             <p>{t("upStart")}</p><button className="up-open" onClick={() => useStore.setState({ drawing: true })}><UploadIcon />{t("upDraw")}</button></div>
         )}
         {messages.map((m, i) => <p key={i} className={`msg ${m.role}`}>{m.text}</p>)}
-        {!busy && view && view.plan.rooms.length > 0 && !view.plan.stairs && <div className="ask-stairs"><p>{t("stairsAsk")}</p>{(["inside", "outside"] as const).map((k) => <button key={k} onClick={() => operate({ op: "set_terrace_stairs", params: { place: k } })}>{t(k === "inside" ? "stairsIn" : "stairsOut")}</button>)}</div>}
+        {!busy && view && view.plan.rooms.length > 0 && !view.plan.stairs && messages.filter((m) => m.role === "user").length < 2 && <div className="ask-stairs"><p>{t("stairsAsk")}</p>{(["inside", "outside"] as const).map((k) => <button key={k} onClick={() => operate({ op: "set_terrace_stairs", params: { place: k } })}>{t(k === "inside" ? "stairsIn" : "stairsOut")}</button>)}</div>}
         {!busy && cars && !parking?.style?.car && <div className="ask-stairs"><p>{t("carAsk")}</p>{cars.options.map((o) => <button key={o.value} onClick={() => operate({ op: "set_style", params: { part: "car", choice: o.value, room: parking!.id } })}>{o.name}</button>)}</div>}
         {!busy && view && view.plan.rooms.length > 0 && !view.plan.garden && view.plan.stairs && (!cars || parking?.style?.car) && <div className="ask-stairs"><p>{t("moreAsk")}</p><button onClick={() => operate({ op: "new_design", params: {} })}>{t("another")}</button><button onClick={() => operate({ op: "set_garden", params: { on: true } })}>{t("addGarden")}</button></div>}
         {busy && <p className="msg ai working">{t("thinking")}<i /><i /><i /></p>}

@@ -170,3 +170,11 @@ def test_every_file_of_the_web_app_fits_a_website_host(client):
         r = client.get("/" + f.relative_to(STATIC).as_posix())
         assert r.status_code == 200 and len(r.content) == f.stat().st_size < 4_400_000
         assert ("immutable" in r.headers["cache-control"]) == ("assets" in f.parts)
+
+
+def test_a_returning_visitor_gets_the_new_version(client):
+    """The page is never kept, and every answer names the newest version, so a page from before an update loads again."""
+    for path in ("/", "/index.html", "/projects"):
+        r = client.get(path)
+        assert r.headers["cache-control"] == "no-store" and "etag" not in r.headers
+    assert client.get("/api/v1/health").headers["x-app-version"] in client.get("/").text

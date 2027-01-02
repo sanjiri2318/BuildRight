@@ -67,6 +67,13 @@ def test_the_swing_is_behind_the_pond_from_every_road(make, side):
     assert near >= 0
 
 
+@pytest.mark.parametrize("words", ["buddha statue in a pond", "a buddha statue in the pond", "buddha statue inside a small pond", "buddha in the middle of a pond", "buddha statue in a big lotus pond"])
+def test_the_statue_stands_in_the_pond(make, words):
+    plan, *_ = tell(make(50, 60, "S"), f"3bhk duplex with garden around the house, {words} and car parking")
+    pond, statue = of(plan, "pond")[0], of(plan, "statue")[0]
+    assert pond.x < statue.x and statue.x + statue.w < pond.x + pond.w and pond.y < statue.y and statue.y + statue.h < pond.y + pond.h
+
+
 def test_the_plan_is_the_same_after_saving(long_house):
     plan = long_house[0]
     assert Plan.model_validate(json.loads(plan.model_dump_json())) == plan

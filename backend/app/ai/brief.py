@@ -82,7 +82,7 @@ PLACES = {
 }
 RELATIONS = {
     "between": r"(?:in\s*)?bet(?:ween|wen)", "Tbetween": r"இடையில்|இடையே|நடுவே",
-    "within": r"(?:in|at|on)?\s*(?:the\s*)?(?:middle|cent(?:er|re))\s*of|\binside\s*(?:of\s*)?|\bin(?:to)?\s+(?:the\s+|my\s+|our\s+)?(?=hall|living|bed|dining|pooja|puja|balcon|sit|verand|garden|lawn|pond|pool)", "Twithin": r"நடுவில்|மத்தியில்|உள்ளே",
+    "within": r"(?:in|at|on)?\s*(?:the\s*)?(?:middle|cent(?:er|re))\s*of|\binside\s*(?:of\s*)?|\bin(?:to)?\s+(?:the\s+|my\s+|our\s+|an?\s+)?(?:(?:small|big|little|large|nice|lotus|fish|water|lily|koi)\s+){0,2}(?=hall|living|bed|dining|pooja|puja|balcon|sit|verand|garden|lawn|pond|pool)", "Twithin": r"நடுவில்|மத்தியில்|உள்ளே",
     "behind": r"behind|(?:at\s*|in\s*|on\s*)?(?:the\s*)?back\s*(?:side\s*)?(?:of|to)|after\s*(?=that|the\s*(?:pond|statue|fountain))", "Tbehind": r"பின்னால்|பின்னாடி|பின்னே|பின்(?=\s)",
     "opposite": r"(?:exact(?:ly)?\s*)?(?:opposites?|facing|across)(?:\s*(?:to|from|of))?", "Topposite": r"எதிரே|எதிரில்|எதிராக",
     "near": r"near(?:\s*(?:to|by))?|besides?|next\s*to|adjacent\s*to|close\s*to|along\s*with|by\s*the\s*side\s*of|in\s*front\s*of", "Tnear": r"அருகில்|அருகே|பக்கத்தில்|பக்கத்துல|முன்னால்",
