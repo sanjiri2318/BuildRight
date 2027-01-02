@@ -12,7 +12,7 @@ export interface Tread { x0: number; x1: number; z0: number; z1: number; high: n
 
 /** What a finished house has outside. The terrace, its parapet, the stairs outside and the plinth come from the plan.
  *  Everything else, such as sunshades, compound wall, gate, pergola and plants, is only for looks. It stays inside the plot and never changes the plan. */
-export interface Exterior { boxes: Box[]; garden: Exterior["shapes"]; shapes: { kind: Box["kind"]; shape: BufferGeometry; floor: number }[]; treads: Tread[]; plate: { at: [number, number, number]; side: Side } | null; gates: { boxes: Box[]; move: Move }[]; curtains: Box[]; plants: { x: number; z: number; size: number; tree: boolean; flower?: boolean; round?: boolean }[]; blocks: Box[]; lamps: [number, number, number][]; tank: { at: [number, number, number]; r: number; h: number } | null }
+export interface Exterior { boxes: Box[]; garden: Exterior["shapes"]; shapes: { kind: Box["kind"]; shape: BufferGeometry; floor: number; deck?: boolean }[]; treads: Tread[]; plate: { at: [number, number, number]; side: Side } | null; gates: { boxes: Box[]; move: Move }[]; curtains: Box[]; plants: { x: number; z: number; size: number; tree: boolean; flower?: boolean; round?: boolean }[]; blocks: Box[]; lamps: [number, number, number][]; tank: { at: [number, number, number]; r: number; h: number } | null }
 
 /** The ground floor stands on a plinth of 450 mm, as in the rules. Heights here are measured from the ground floor. */
 export const GROUND = -0.45;

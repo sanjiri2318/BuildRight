@@ -143,7 +143,7 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
     return all.filter((b) => b.kind !== "pillar" || (!room && pillars)).map((b): Box => (b.kind === "outer" ? { ...b, kind: "inner" } : b));
   }, [scene, out, only, outside, cut, above, room, pillars, FH]);
   const pieces = useMemo(() => real.filter((p) => outside || (p.floor === only && (!p.over || above || !!room) && (!cut || p.over || (!p.tall && p.low < 0.95)))), [real, only, outside, above, room, cut]);
-  const dressing = useMemo(() => (outside ? out.shapes : only === 0 || room ? out.garden.filter((g) => !g.floor) : out.shapes.filter((g) => g.floor === only && plan.decks?.some((k) => k.floor === only))), [out, outside, only, room, plan]);
+  const dressing = useMemo(() => (outside ? out.shapes : only === 0 || room ? out.garden.filter((g) => !g.floor) : out.shapes.filter((g) => g.deck && g.floor === only)), [out, outside, only, room]);
   if (!plan.rooms.length) return <p className="empty">{t("noRooms")}</p>;
   const { width_m: W, depth_m: D, road_sides } = plan.plot, road = road_sides[0], reach = Math.max(W, D), front = FRONT[road], [fx, fz] = front;
   const shown = <T extends { floor: number }>(x: T) => outside || x.floor === only;

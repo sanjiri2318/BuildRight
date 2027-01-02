@@ -15,7 +15,7 @@ interface Tools {
 }
 
 /** Small things on the outside of the house, only for looks: window grills, AC units, rainwater pipes, a name plate, and a pergola, planters and seats on the terrace. */
-export function dress(view: View, { boxes, shape, beside, span, room, behind, walls, tank, road, main }: Tools): Exterior["plate"] {
+export function dress(view: View, { boxes, shapes, shape, beside, span, room, behind, walls, tank, road, main }: Tools): Exterior["plate"] {
   const { plan, drawing, interior: fit } = view, FH = drawing.floor_height, W = plan.plot.width_m, D = plan.plot.depth_m, roof = plan.floors, terrace = plan.terrace, up = terrace?.outside;
   const flat = (s: Side) => s === "N" || s === "S", way: Record<Side, [number, number]> = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] }, turn: Record<Side, number> = { N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2 };
   const point = (r: number[], s: Side, u: number, out: number): [number, number] => (flat(s) ? [u, s === "N" ? r[1] + r[3] + out : r[1] - out] : [s === "E" ? r[0] + r[2] + out : r[0] - out, u]);
@@ -124,11 +124,12 @@ export function dress(view: View, { boxes, shape, beside, span, room, behind, wa
   for (const k of plan.decks ?? []) {
     const r = [k.x, k.y, k.w, k.h], way = drawing.openings.find((o) => o.id === k.door), above = drawing.footprints[k.floor];
     if (!way || !above) continue;
-    const [x, y, w, h] = way.rect, long = k.w > k.h, [cx, cy] = [x + w / 2, y + h / 2], busy: [number, number, number, number][] = [[x - 0.9, y - 0.9, x + w + 0.9, y + h + 0.9]];
+    const from = shapes.length, [x, y, w, h] = way.rect, long = k.w > k.h, [cx, cy] = [x + w / 2, y + h / 2], busy: [number, number, number, number][] = [[x - 0.9, y - 0.9, x + w + 0.9, y + h + 0.9]];
     const side = (s: Side) => Math.abs({ N: k.y + k.h - above[1], S: k.y - above[1] - above[3], E: k.x + k.w - above[0], W: k.x - above[0] - above[2] }[s]) > 0.01;
     const at = (u: number) => (long ? [k.x + u, k.y + k.h / 2] : [k.x + k.w / 2, k.y + u]) as [number, number], free = [0.25, 0.75, 0.5].map((t) => at(t * Math.max(k.w, k.h))).filter(([a, b]) => Math.hypot(a - cx, b - cy) > 2);
     if (free[0] && Math.max(k.w, k.h) > 3.4 && Math.min(k.w, k.h) > 1.5) { const [a, b] = free[0]; seats(a, b, k.floor * FH, k.floor, long); busy.push(long ? [a - 1.3, b - 0.4, a + 1.3, b + 0.4] : [a - 0.4, b - 1.3, a + 0.4, b + 1.3]); }
     pots(r, (["N", "S", "E", "W"] as Side[]).filter(side), k.floor, busy);
+    for (const x of shapes.slice(from)) x.deck = true;                                                       // seen with the rooms of this floor too
   }
 
   // a string of mango leaves and marigolds over the front door, and two pots beside its steps
