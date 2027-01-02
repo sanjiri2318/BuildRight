@@ -431,7 +431,7 @@ export default function Walk3D({ view, leave }: { view: View; leave: () => void 
     const m = me.current;
     // the nearest free spot, so that nobody lands inside a cupboard
     const blocked = (a: number, b: number) => solids.current.some((s) => s.high > floor * FH + 0.45 && s.low < floor * FH + EYE && a > s.x0 - 0.22 && a < s.x1 + 0.22 && b > s.z0 - 0.22 && b < s.z1 + 0.22) || roomAt(view, a, b, floor * FH)?.id !== roomAt(view, x, z, floor * FH)?.id;
-    const room = roomAt(view, x, z, floor * FH) ?? (floor === plan.floors ? plan.terrace : undefined);
+    const room = roomAt(view, x, z, floor * FH) ?? (floor === plan.floors ? plan.terrace : plan.decks?.find((k) => k.door && k.floor === floor && Math.abs(x + W / 2 - k.x - k.w / 2) < 0.01 && Math.abs(D / 2 - z - k.y - k.h / 2) < 0.01));
     if (!room) return;
     // as far from the middle as possible, looking across the room
     const spots = Array.from({ length: 81 }, (_, i) => [x + ((i % 9) / 8 - 0.5) * (room.w - 0.7), z + (Math.floor(i / 9) / 8 - 0.5) * (room.h - 0.7)]).sort((p, q) => Math.hypot(q[0] - x, q[1] - z) - Math.hypot(p[0] - x, p[1] - z));
@@ -565,6 +565,10 @@ function SmallPlan({ view, where, on, jump }: { view: View; where?: { x: number;
     <div className="walk-map">
       <svg viewBox={`-0.6 -2.4 ${W + 1.2} ${D + 4.8}`} role="group" aria-label={t("plan")}>
         <rect x={0} y={0} width={W} height={D} className="plot" />
+        {(plan.decks ?? []).filter((k) => k.door && k.floor === f).map((k, i) => {
+          const go = () => { setSee(null); jump(k.x + k.w / 2 - W / 2, D / 2 - k.y - k.h / 2, f); };
+          return <rect key={`deck${i}`} x={k.x} y={D - k.y - k.h} width={k.w} height={k.h} className="go" role="button" tabIndex={0} aria-label={`${t("goTo")} ${t("deck")}`} onClick={go} onKeyDown={(e) => { if (e.key === "Enter") go(); }}><title>{t("deck")}</title></rect>;
+        })}
         {f === plan.floors && plan.terrace && <rect x={plan.terrace.x} y={D - plan.terrace.y - plan.terrace.h} width={plan.terrace.w} height={plan.terrace.h} className="go" role="button" tabIndex={0} aria-label={`${t("goTo")} ${t("terrace")}`} onClick={up} onKeyDown={(e) => { if (e.key === "Enter") up(); }}><title>{t("terrace")}</title></rect>}
         {f === plan.floors && plan.terrace?.parapet.map(([x, y, w, h], i) => <rect key={i} x={x} y={D - y - h} width={w} height={h} className="wall" />)}
         {plan.terrace?.outside && <g className="steps">{plan.terrace.outside.steps.map(([x, y, w, h], i) => <rect key={i} x={x} y={D - y - h} width={w} height={h} />)}{plan.terrace.outside.wedges.map(([c], i) => <path key={i} d={`M${c.map(([x, y]) => `${x} ${D - y}`).join("L")}Z`} />)}</g>}

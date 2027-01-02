@@ -16,7 +16,9 @@ export interface Terrace { stairs: "inside" | "outside" | "none"; x: number; y: 
 /** Paint and materials for the whole house. Colours are written as #rrggbb. */
 export interface Finish { paint: string; outer: string; second: string; trim: string; inside: string; accent: string; cladding: "wood" | "brick" | "stone" | "tiles" | "ribs" | "none"; railing: "glass" | "steel" | "jali" | "wall"; terrace: "cool" | "terracotta" | "athangudi" | "stone"; drive: "paver" | "stone" | "checks" | "concrete"; look?: "modern" | "traditional" | "classic" | "minimal" | "tropical" }
 export interface PaintSet { id: string; name: string; why: string; outer: string; second: string; trim: string; inside: string; accent: string; cladding: string }
-export interface Plan { stairs: "inside" | "outside" | null; terrace: Terrace | null; finish: Finish | null; plot: Plot; floors: number; rooms: Room[]; doors: Door[]; windows: Window_[]; walls: Wall[]; columns: Column[]; version: number; garden?: boolean; variant?: number }
+/** Open roof over the floor below. Without a door it is plain roof. */
+export interface Deck { floor: number; x: number; y: number; w: number; h: number; room: string | null; door: string | null }
+export interface Plan { stairs: "inside" | "outside" | null; terrace: Terrace | null; decks: Deck[] | null; finish: Finish | null; plot: Plot; floors: number; rooms: Room[]; doors: Door[]; windows: Window_[]; walls: Wall[]; columns: Column[]; version: number; garden?: boolean; variant?: number }
 export interface Check { rule_id: string; status: "PASS" | "WARN" | "FAIL" | "UNKNOWN"; title: string; message: string; source: string; basis: string; targets: string[] }
 export interface Swing { id: string; floor: number; hinge: [number, number]; closed: [number, number]; open: [number, number] }
 export interface Opening { id: string; kind: "door" | "gate" | "window" | "open" | "glass"; room: string; floor: number; rect: Rect; sill: number; height: number }

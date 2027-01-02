@@ -152,6 +152,17 @@ class Terrace(BaseModel):
     outside: OutsideStair | None = None
 
 
+class Deck(BaseModel):
+    """Open roof over the floor below, where an upper floor is smaller. floor is the one it is reached from."""
+    floor: int
+    x: float
+    y: float
+    w: float
+    h: float
+    room: str | None = None          # the room with a door to it. Without one it is plain roof, not a place to stand
+    door: str | None = None
+
+
 class Finish(BaseModel):
     """Paint and materials for the whole house. Rooms can differ through their own style."""
     paint: str                       # the name of a colour set, or "own" once a colour is changed by hand
@@ -191,6 +202,7 @@ class Plan(BaseModel):
     floors: int = 1
     stairs: Literal["inside", "outside"] | None = None    # the way up to the terrace, once the user has chosen
     terrace: Terrace | None = None
+    decks: list[Deck] | None = None                       # None: saved before they were planned
     finish: Finish | None = None                          # None is the usual one
     rooms: list[Room] = []
     doors: list[Door] = []

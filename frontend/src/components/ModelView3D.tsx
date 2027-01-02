@@ -139,17 +139,17 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
   const finish = view.interior?.finish ?? USUAL, style = useMemo(() => ({ finish, evening, plastered: outside || !!room, seen: !!room }), [finish, evening, outside, room]);
   const list = useMemo(() => {
     if (outside) return [...scene.boxes.filter((b) => b.kind !== "pillar"), ...scene.overhead, ...out.boxes, ...out.gates.flatMap((g) => g.boxes)];      // pillars are plastered over
-    const all = [...(only === 0 ? out.boxes.filter((b) => b.kind === "second" && b.size[1] > 0.4 && b.at[1] < 0) : []), ...(cut ? lowered([...scene.boxes, ...scene.tall], only, FH) : scene.boxes), ...(above || room ? scene.overhead : [])].filter((b) => b.floor === only).concat(arriving(scene.boxes, only, FH));
+    const all = [...out.boxes.filter((b) => b.deck), ...(only === 0 ? out.boxes.filter((b) => b.kind === "second" && b.size[1] > 0.4 && b.at[1] < 0) : []), ...(cut ? lowered([...scene.boxes, ...scene.tall], only, FH) : scene.boxes), ...(above || room ? scene.overhead : [])].filter((b) => b.floor === only).concat(arriving(scene.boxes, only, FH));
     return all.filter((b) => b.kind !== "pillar" || (!room && pillars)).map((b): Box => (b.kind === "outer" ? { ...b, kind: "inner" } : b));
   }, [scene, out, only, outside, cut, above, room, pillars, FH]);
   const pieces = useMemo(() => real.filter((p) => outside || (p.floor === only && (!p.over || above || !!room) && (!cut || p.over || (!p.tall && p.low < 0.95)))), [real, only, outside, above, room, cut]);
-  const dressing = useMemo(() => (outside ? out.shapes : only === 0 || room ? out.garden.filter((g) => !g.floor) : []), [out, outside, only, room]);
+  const dressing = useMemo(() => (outside ? out.shapes : only === 0 || room ? out.garden.filter((g) => !g.floor) : out.shapes.filter((g) => g.floor === only && plan.decks?.some((k) => k.floor === only))), [out, outside, only, room, plan]);
   if (!plan.rooms.length) return <p className="empty">{t("noRooms")}</p>;
   const { width_m: W, depth_m: D, road_sides } = plan.plot, road = road_sides[0], reach = Math.max(W, D), front = FRONT[road], [fx, fz] = front;
   const shown = <T extends { floor: number }>(x: T) => outside || x.floor === only;
   const base = (outside ? 0 : only!) * FH, light = reach * 0.8 + 4, foot = room && view.drawing.footprints[only ?? 0];
   // one open floor fills the picture; the garden around the ground floor stays in it
-  const f = outside ? undefined : view.drawing.footprints[only!], mid = f ? [f[0] + f[2] / 2 - W / 2, D / 2 - f[1] - f[3] / 2] : [0, 0], span = f ? Math.min(reach, Math.max(f[2], f[3]) * (only ? 1.25 : 1.45)) : reach;
+  const decks = (plan.decks ?? []).filter((k) => !outside && k.door && k.floor === only), f = outside ? undefined : view.drawing.footprints[decks.length ? only! - 1 : only!], mid = f ? [f[0] + f[2] / 2 - W / 2, D / 2 - f[1] - f[3] / 2] : [0, 0], span = f ? Math.min(reach, Math.max(f[2], f[3]) * (only ? 1.25 : 1.45)) : reach;
   const save = () => {
     const url = take.current?.();
     if (url) Object.assign(document.createElement("a"), { href: url, download: `${view.name || "BuildRight"} 3D.jpg` }).click();
@@ -179,6 +179,7 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
           })}
           {plan.rooms.filter(shown).map(floorOf).map((r) => <Tiles key={r.id} room={r} view={view} at={[r.x + r.w / 2 - W / 2, r.floor * FH + 0.005, D / 2 - r.y - r.h / 2]} />)}
           {cut && plan.rooms.filter(shown).map((r) => <Name key={r.id} text={roomName(plan, r, lang)} wide={Math.max(r.w, r.h) * 0.8} at={[r.x + r.w / 2 - W / 2, base + LOW + 0.45, D / 2 - r.y - r.h / 2]} />)}
+          {cut && decks.map((k, i) => <Name key={`deck${i}`} text={t("deck")} wide={Math.max(k.w, k.h) * 0.8} at={[k.x + k.w / 2 - W / 2, base + LOW + 0.45, D / 2 - k.y - k.h / 2]} />)}
           {view.interior?.items.filter((i) => shown(i) && i.kind !== "counter" && i.kind !== "shower").map((i) => <Contact key={i.id} at={[i.rect[0] + i.rect[2] / 2 - W / 2, i.floor * FH + 0.012, D / 2 - i.rect[1] - i.rect[3] / 2]} size={[i.rect[2], i.rect[3]]} />)}
           {view.interior?.items.filter((i) => i.kind === "car" && shown(i)).map((i) => <Car key={i.id} item={i} view={view} floorHeight={FH} style={style} />)}
           {scene.leaves.filter(shown).map((d) => <group key={d.id} position={d.hinge} rotation-y={outside || room ? d.closed : d.open}><Door width={d.width} height={cut ? LOW : d.height} style={style} /></group>)}

@@ -64,6 +64,30 @@ export function dress(view: View, { boxes, shape, beside, span, room, behind, wa
     }
   }
 
+  /** A small table with two chairs that face each other. */
+  const seats = (mx: number, my: number, z: number, f: number, long: boolean) => {
+      const seat = long ? [[-0.85, 0, 0], [0.85, 0, Math.PI]] : [[0, -0.85, Math.PI / 2], [0, 0.85, -Math.PI / 2]];
+      shape("wood", turned([[0, 0.4], [0.32, 0.4], [0.33, 0.42], [0.32, 0.44], [0, 0.44]], 28), mx, my, z, f); shape("iron", turned([[0, 0], [0.2, 0], [0.19, 0.02], [0.03, 0.04], [0.025, 0.38], [0.1, 0.4]], 20), mx, my, z, f);
+      shape("clay", turned([[0, 0], [0.05, 0], [0.07, 0.1], [0.06, 0.1], [0, 0.09]], 18), mx, my, z + 0.44, f); shape("leaf", soft(0.16, 0.14, 0.16, 0.9, 0.9, 10), mx, my, z + 0.52, f);
+      for (const [dx, dy, a] of seat) {                                                                       // chairs that face each other
+        const part = (kind: Box["kind"], g: BufferGeometry) => shape(kind, g.rotateY(a), mx + dx, my + dy, z, f);
+        part("shade2", soft(0.6, 0.14, 0.56, 0.35, 0.25, 18).translate(0, 0.32, 0)); part("wood", block(0.62, 0.05, 0.6, 0.02).translate(0, 0.29, 0)); part("shade2", soft(0.13, 0.5, 0.56, 0.3, 0.25, 18).rotateZ(0.16).translate(-0.27, 0.36, 0));
+        for (const u of [-0.27, 0.27]) for (const v of [-0.26, 0.26]) part("wood", rod(0.018, 0.3, 0.022, 8).translate(u, 0, v)); for (const v of [-0.3, 0.3]) part("wood", block(0.6, 0.03, 0.06, 0.012).translate(0, 0.52, v));
+      }
+  };
+  /** Pots of plants along the inside of a parapet. */
+  const pots = (whole: number[], sides: Side[], f: number, busy: [number, number, number, number][]) => {
+    for (const s of sides) {
+      const [a, b] = span(whole, s);
+      for (let u = a + 0.9, k = 0; u < b - 0.9; u += s === road ? 1.15 : 2.6, k++) {
+        const [x, y] = point(whole, s, u, -0.33), r = 0.15;
+        if (busy.some(([p, q, c, d]) => x + r > p && x - r < c && y + r > q && y - r < d)) continue;
+        shape("clay", turned([[0, 0], [0.1, 0], [0.145, 0.24], [0.16, 0.24], [0.16, 0.28], [0.135, 0.28], [0.13, 0.24], [0, 0.24]], 20), x, y, f * FH + 0.002, f); shape("soil", rod(0.13, 0.01, 0.13, 16), x, y, f * FH + 0.24, f);
+        for (let j = 0; j < 9; j++) { const t = j * 2.4 + k, out = 0.05 + 0.05 * (j % 3); shape("leaf", soft(0.05, 0.34 + 0.05 * (j % 3), 0.012, 0.8, 1, 10).rotateX(0.35 + 0.12 * (j % 3)).translate(0, 0, out).rotateY(t), x, y, f * FH + 0.25, f); }
+      }
+    }
+  };
+
   // the terrace: a pergola with seats in the best free corner, plants along the edge
   if (terrace) {
     const e = 0.32, x0 = terrace.x + e, y0 = terrace.y + e, x1 = terrace.x + terrace.w - e, y1 = terrace.y + terrace.h - e, head = drawing.footprints[roof];
@@ -89,26 +113,22 @@ export function dress(view: View, { boxes, shape, beside, span, room, behind, wa
       const long = w >= h, n = Math.round((long ? w : h) / 0.28);
       for (const k of [0, 1]) if (long) box(x - 0.12, y + k * (h - 0.08) + 0.01, w + 0.24, 0.06, high, high + 0.16, "wood"); else box(x + k * (w - 0.08) + 0.01, y - 0.12, 0.06, h + 0.24, high, high + 0.16, "wood");
       for (let k = 0; k <= n; k++) if (long) box(x + ((w - 0.05) * k) / n, y - 0.15, 0.05, h + 0.3, high + 0.16, high + 0.26, "wood"); else box(x - 0.15, y + ((h - 0.05) * k) / n, w + 0.3, 0.05, high + 0.16, high + 0.26, "wood");
-      const mx = x + w / 2, my = y + h / 2, seat = long ? [[-0.85, 0, 0], [0.85, 0, Math.PI]] : [[0, -0.85, Math.PI / 2], [0, 0.85, -Math.PI / 2]];
-      shape("wood", turned([[0, 0.4], [0.32, 0.4], [0.33, 0.42], [0.32, 0.44], [0, 0.44]], 28), mx, my, z, roof); shape("iron", turned([[0, 0], [0.2, 0], [0.19, 0.02], [0.03, 0.04], [0.025, 0.38], [0.1, 0.4]], 20), mx, my, z, roof);
-      shape("clay", turned([[0, 0], [0.05, 0], [0.07, 0.1], [0.06, 0.1], [0, 0.09]], 18), mx, my, z + 0.44, roof); shape("leaf", soft(0.16, 0.14, 0.16, 0.9, 0.9, 10), mx, my, z + 0.52, roof);
-      for (const [dx, dy, a] of seat) {                                                                       // chairs that face each other
-        const part = (kind: Box["kind"], g: BufferGeometry) => shape(kind, g.rotateY(a), mx + dx, my + dy, z, roof);
-        part("shade2", soft(0.6, 0.14, 0.56, 0.35, 0.25, 18).translate(0, 0.32, 0)); part("wood", block(0.62, 0.05, 0.6, 0.02).translate(0, 0.29, 0)); part("shade2", soft(0.13, 0.5, 0.56, 0.3, 0.25, 18).rotateZ(0.16).translate(-0.27, 0.36, 0));
-        for (const u of [-0.27, 0.27]) for (const v of [-0.26, 0.26]) part("wood", rod(0.018, 0.3, 0.022, 8).translate(u, 0, v)); for (const v of [-0.3, 0.3]) part("wood", block(0.6, 0.03, 0.06, 0.012).translate(0, 0.52, v));
-      }
+      const mx = x + w / 2, my = y + h / 2;
+      seats(mx, my, z, roof, long);
     }
     // planters stand along the inside of the parapet
-    const whole = [terrace.x, terrace.y, terrace.w, terrace.h];
-    for (const s of ["N", "S", "E", "W"] as Side[]) {
-      const [a, b] = span(whole, s);
-      for (let u = a + 0.9, k = 0; u < b - 0.9; u += s === road ? 1.15 : 2.6, k++) {
-        const [x, y] = point(whole, s, u, -0.33), r = 0.15;
-        if (busy.some(([p, q, c, d]) => x + r > p && x - r < c && y + r > q && y - r < d)) continue;
-        shape("clay", turned([[0, 0], [0.1, 0], [0.145, 0.24], [0.16, 0.24], [0.16, 0.28], [0.135, 0.28], [0.13, 0.24], [0, 0.24]], 20), x, y, roof * FH + 0.002, roof); shape("soil", rod(0.13, 0.01, 0.13, 16), x, y, roof * FH + 0.24, roof);
-        for (let j = 0; j < 9; j++) { const t = j * 2.4 + k, out = 0.05 + 0.05 * (j % 3); shape("leaf", soft(0.05, 0.34 + 0.05 * (j % 3), 0.012, 0.8, 1, 10).rotateX(0.35 + 0.12 * (j % 3)).translate(0, 0, out).rotateY(t), x, y, roof * FH + 0.25, roof); }
-      }
-    }
+    pots([terrace.x, terrace.y, terrace.w, terrace.h], ["N", "S", "E", "W"], roof, busy);
+  }
+
+  // the open terrace beside a smaller upper floor: plants along its edge, and two chairs where there is space
+  for (const k of plan.decks ?? []) {
+    const r = [k.x, k.y, k.w, k.h], way = drawing.openings.find((o) => o.id === k.door), above = drawing.footprints[k.floor];
+    if (!way || !above) continue;
+    const [x, y, w, h] = way.rect, long = k.w > k.h, [cx, cy] = [x + w / 2, y + h / 2], busy: [number, number, number, number][] = [[x - 0.9, y - 0.9, x + w + 0.9, y + h + 0.9]];
+    const side = (s: Side) => Math.abs({ N: k.y + k.h - above[1], S: k.y - above[1] - above[3], E: k.x + k.w - above[0], W: k.x - above[0] - above[2] }[s]) > 0.01;
+    const at = (u: number) => (long ? [k.x + u, k.y + k.h / 2] : [k.x + k.w / 2, k.y + u]) as [number, number], free = [0.25, 0.75, 0.5].map((t) => at(t * Math.max(k.w, k.h))).filter(([a, b]) => Math.hypot(a - cx, b - cy) > 2);
+    if (free[0] && Math.max(k.w, k.h) > 3.4 && Math.min(k.w, k.h) > 1.5) { const [a, b] = free[0]; seats(a, b, k.floor * FH, k.floor, long); busy.push(long ? [a - 1.3, b - 0.4, a + 1.3, b + 0.4] : [a - 0.4, b - 1.3, a + 0.4, b + 1.3]); }
+    pots(r, (["N", "S", "E", "W"] as Side[]).filter(side), k.floor, busy);
   }
 
   // a string of mango leaves and marigolds over the front door, and two pots beside its steps

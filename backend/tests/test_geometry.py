@@ -105,3 +105,21 @@ def test_no_door_opens_on_to_the_steps(make, op, road):
         x, y, w, h = build.opening_rect(p, d)
         gap = {"S": y + h - s.y, "N": s.y + s.h - y, "W": x + w - s.x, "E": s.x + s.w - x}[s.foot]
         assert gap <= (s.h if s.foot in "NS" else s.w) - 2.9 + 1e-6, (d.id, s.foot)      # 2.9 m: a flight and the landing half way
+
+
+@pytest.mark.parametrize("size,side,text", [((50, 70), "S", "3bhk two floors with car parking and garden"), ((30, 40), "N", "5bhk 3 floors with balconies"),
+                                            ((30, 50), "S", "5bhk 3 floors with balconies")])
+def test_no_open_roof_without_a_way_to_it(make, size, side, text):
+    """What an upper floor leaves free of the floor below is an open terrace with a door, in new houses and in those saved before."""
+    from app.ai import interpreter
+    from app.geometry import decks
+    from app.ops.engine import apply_batch
+    plan = make(*size, side)
+    plan, *_ = apply_batch(plan, [o for o in interpreter.interpret(text, plan, None, "en") if o.op not in ("note", "ask_clarification")])
+    check_sound(plan)
+    assert plan.decks and all(k.door and k.room for k in plan.decks)
+    saved = plan.model_copy(deep=True)
+    saved.doors, saved.decks = [d for d in saved.doors if "_deck" not in d.id], None
+    decks.add(saved)
+    assert saved.decks == plan.decks and {d.id for d in saved.doors} == {d.id for d in plan.doors}
+    check_sound(saved)

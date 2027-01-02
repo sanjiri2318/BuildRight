@@ -9,7 +9,7 @@ export type Finish = "linen" | "accent" | "shade" | "shade2" | "pale2" | "chrome
 export type Surface = `~${string}`;
 
 /** A box in metres. x east, y up, z south, all measured from the centre of the plot. */
-export interface Box { at: [number, number, number]; size: [number, number, number]; kind: "outer" | "inner" | "glass" | "pillar" | "slab" | "step" | "frame" | "trim" | "terrace" | "paver" | "iron" | "clad" | "rail" | "lamp" | "second" | "leaf" | "clay" | "soil" | Finish | Material | Surface; floor: number;
+export interface Box { /** Part of an open terrace beside an upper floor. */ deck?: boolean; at: [number, number, number]; size: [number, number, number]; kind: "outer" | "inner" | "glass" | "pillar" | "slab" | "step" | "frame" | "trim" | "terrace" | "paver" | "iron" | "clad" | "rail" | "lamp" | "second" | "leaf" | "clay" | "soil" | Finish | Material | Surface; floor: number;
   /** A thin layer on a wall: only its front is drawn, turned this much. */
   face?: number;
   /** What it is drawn with, when that is not its kind: wooden steps are still steps. */

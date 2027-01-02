@@ -5,7 +5,7 @@ from collections.abc import Callable
 from functools import lru_cache
 from ..rules import values
 from ..schemas.plan import Column, Door, OpError, Plan, Room, Terrace, Wall, Window
-from . import compose, layout, metrics, terrace, trace
+from . import compose, decks, layout, metrics, terrace, trace
 from .layout import INNER, MARGIN, NEEDS_AIR, OUTER, Node, NoFit, leaves
 from .plot import OPPOSITE, Frame, mm
 
@@ -165,7 +165,7 @@ def rebuild(plan: Plan, pinned: str | None = None) -> None:
 
 
 def _take(plan: Plan, new: Plan) -> None:
-    for k in ("rooms", "doors", "windows", "walls", "columns", "terrace", "drawn", "links", "scheme"):
+    for k in ("rooms", "doors", "windows", "walls", "columns", "terrace", "decks", "drawn", "links", "scheme"):
         setattr(plan, k, getattr(new, k))
 
 
@@ -251,6 +251,7 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
             _restore(plan, d.model_copy(), plan.doors)
         for floor, (tree, parent, start, _) in enumerate(floors):
             _doors(plan, frame, leaves(tree), parent, start, floor, old_doors)
+            decks.doors(plan, floor, old_doors)
         for w in manual_windows:
             _restore(plan, w.model_copy(), plan.windows)
         dark = _windows(plan)
@@ -261,6 +262,7 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
         if not problems:
             break
     problems, plan.columns, plan.doors, plan.windows, way = best
+    decks.name(plan)
     terrace.finish(plan, way, inside, passages.get(terrace.HEAD))
     return problems
 

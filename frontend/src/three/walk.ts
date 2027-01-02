@@ -219,7 +219,7 @@ export function fits(world: World, solids: Solid[], item: string, place: Place):
 
 /** On the road in front of the gate, looking at the front door. */
 export function start(view: View): { x: number; y: number; z: number; yaw: number } {
-  const { width_m: W, depth_m: D, road_sides } = view.plan.plot, road = road_sides[0], door = view.plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? view.plan.doors.find((d) => !d.to && d.kind === "open") ?? view.plan.doors.find((d) => !d.to);
+  const { width_m: W, depth_m: D, road_sides } = view.plan.plot, road = road_sides[0], door = view.plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road && view.plan.rooms.find((r) => r.id === d.room)?.floor === 0) ?? view.plan.doors.find((d) => !d.to && d.kind === "open") ?? view.plan.doors.find((d) => !d.to);
   const o = view.drawing.openings.find((x) => x.id === door?.id), cx = o ? o.rect[0] + o.rect[2] / 2 - W / 2 : 0, cz = o ? D / 2 - o.rect[1] - o.rect[3] / 2 : 0, away = 1.9;
   if (road === "N") return { x: cx, y: GROUND, z: -D / 2 - away, yaw: Math.PI };
   if (road === "S") return { x: cx, y: GROUND, z: D / 2 + away, yaw: 0 };

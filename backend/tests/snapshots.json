@@ -758,6 +758,10 @@
 "W",
 2.9
 ],
+"door_bedroom_3_deck": [
+"S",
+0.15
+],
 "door_stair_roof": [
 "E",
 2.9
@@ -1601,6 +1605,10 @@
 "door_bedroom_3": [
 "S",
 2.9
+],
+"door_bedroom_3_deck": [
+"W",
+0.15
 ],
 "door_stair_roof": [
 "N",
@@ -2450,6 +2458,10 @@
 ],
 "door_bedroom_3": [
 "W",
+0.15
+],
+"door_bedroom_3_deck": [
+"N",
 0.15
 ],
 "door_stair_roof": [
@@ -3356,6 +3368,10 @@
 ],
 "door_bedroom_3": [
 "S",
+0.15
+],
+"door_bedroom_3_deck": [
+"E",
 0.15
 ],
 "door_stair_roof": [

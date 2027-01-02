@@ -55,7 +55,7 @@
   "matchTitle": "Match a colour you like", "matchNote": "Pick any colour. BuildRight makes three sets that go with it.", "matchShades": "Shades of it", "matchAcross": "With a contrast",
   "matchWarm": "Warm, with brown", "outsideTitle": "Outside the house", "insideTitle": "Inside the rooms", "wallColour": "Walls of this room",
   "designColour": "Designed wall", "asHouse": "Use the house colour", "coloursNote": "Tile sizes and amounts are in Fittings, under Amounts. Paint and tiles on a screen look a little different from the real ones, so see a sample before you buy.", "colours": "Colours",
-  "terrace": "Terrace", "stairsTo": "Stairs to the terrace", "stairsAsk": "Where should the stairs to the terrace go?", "stairsIn": "Inside the house",
+  "deck": "Open terrace", "plainRoof": "Roof", "terrace": "Terrace", "stairsTo": "Stairs to the terrace", "stairsAsk": "Where should the stairs to the terrace go?", "stairsIn": "Inside the house",
   "stairsOut": "Outside the house", "stairsNone": "No room for stairs to the terrace on this plan",
   "goUp": "Go up the stairs", "goDown": "Go down the stairs", "try_stairs": "Climb the stairs", "numbersPanel": "Press the numbers to use the switches while you look at the light.", "escPanel": "Press Esc to click here with the mouse.",
   "carAsk": "Which type of car will you park here?",

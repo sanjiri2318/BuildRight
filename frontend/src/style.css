@@ -265,7 +265,7 @@ th { text-align: left; font-weight: 600; color: var(--soft); vertical-align: bot
   .model-opts > * { flex: none; }
 }
 
-.canvas .roof { fill: #eef1ec; stroke: none; } .canvas .parapet { fill: #7e8d8f; } .steps.open rect, .steps.open path { fill: #ffffffd9; stroke: var(--ink); stroke-width: .012; } .steps.open .rail { stroke: var(--ink); stroke-width: .035; }
+.canvas .roof { fill: #eef1ec; stroke: none; } .canvas .roof.deck { fill: #e6ece4; stroke: #7e8d8f; stroke-width: .1; } .canvas .roof.plain { fill: #e3e4e2; stroke: #a9b1b1; stroke-width: .03; stroke-dasharray: .2 .14; } .canvas .parapet { fill: #7e8d8f; } .steps.open rect, .steps.open path { fill: #ffffffd9; stroke: var(--ink); stroke-width: .012; } .steps.open .rail { stroke: var(--ink); stroke-width: .035; }
 .walk-map .steps rect, .walk-map .steps path { fill: #fff; stroke: var(--soft); stroke-width: .03; }
 .ask-stairs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 8px; background: var(--tile-pale); } .ask-stairs p { width: 100%; font-weight: 600; } .ask-stairs button { flex: 1; }
 .swatch { display: block; width: 100%; border-radius: 5px; }

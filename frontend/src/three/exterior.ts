@@ -78,7 +78,7 @@ export function buildExterior(view: View): Exterior {
   };
 
   // a clad strip round the front door, from the ground to above the roof edge
-  const main = plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road) ?? plan.doors.find((d) => !d.to && d.kind === "open" && d.wall === road) ?? null, top = plan.floors - 1, front = drawing.footprints[0], last = drawing.footprints[top];
+  const main = plan.doors.find((d) => !d.to && d.kind === "door" && d.wall === road && plan.rooms.find((r) => r.id === d.room)?.floor === 0) ?? plan.doors.find((d) => !d.to && d.kind === "open" && d.wall === road) ?? null, top = plan.floors - 1, front = drawing.footprints[0], last = drawing.footprints[top];
   const doorway = main && drawing.openings.find((o) => o.id === main.id);
   let strip: Span | null = null, tower = false;
   const lamps: Exterior["lamps"] = [];
@@ -102,18 +102,20 @@ export function buildExterior(view: View): Exterior {
   for (const p of interior?.points ?? []) if (p.kind === "porch") lamps.push([p.x - W / 2, p.floor * FH + p.z, D / 2 - p.y]);
 
   // roof, parapet and the bands at slab level
+  const deck = (f: number, x: number, y: number) => plan.decks?.find((k) => k.door && k.floor === f + 1 && x > k.x - 0.01 && x < k.x + k.w + 0.01 && y > k.y - 0.01 && y < k.y + k.h + 0.01);
   for (let f = 0; f <= roof; f++) {
     const r = drawing.footprints[f], above = drawing.footprints[f + 1];
     if (!r) continue;
-    const [x, y, w, h] = r, open = f === roof - 1 ? roof : f;
+    const [x, y, w, h] = r;
     // only the part with no floor above it, so that the stairs stay open
     const [a, b, c, d] = above ?? [x + w, y, 0, h];
     for (const [x0, y0, x1, y1] of [[x, y, a, y + h], [a + c, y, x + w, y + h], [a, y, a + c, b], [a, b + d, a + c, y + h]]) {
       if (x1 - x0 < 0.01 || y1 - y0 < 0.01) continue;
       const inset = (v: number, edge: number, by: number) => (Math.abs(v - edge) < 0.001 ? v + by : v);
+      const used = f >= roof - 1 || !!deck(f, (x0 + x1) / 2, (y0 + y1) / 2), up = f < roof ? f + 1 : f;      // what nobody can walk on is plain roof
       beside([x, y, w, 0], "N", x0, x1, y0 - y, y1 - y, FH - 0.12, FH - 0.004, f, "outer");
-      beside([x, y, w, 0], "N", inset(x0, x, EDGE), inset(x1, x + w, -EDGE), inset(y0, y, EDGE) - y, inset(y1, y + h, -EDGE) - y, FH - 0.004, FH + 0.002, f, "terrace");
-      boxes[boxes.length - 1].floor = open;
+      beside([x, y, w, 0], "N", inset(x0, x, EDGE), inset(x1, x + w, -EDGE), inset(y0, y, EDGE) - y, inset(y1, y + h, -EDGE) - y, FH - 0.004, FH + 0.002, f, used ? "terrace" : "outer");
+      Object.assign(boxes[boxes.length - 1], { floor: up, deck: f < roof - 1 });
     }
     for (const s of sides) {
       const out = room(r, s) > 0.1;
@@ -121,7 +123,12 @@ export function buildExterior(view: View): Exterior {
       if (f === roof) { beside(r, s, ...span(r, s), -EDGE, 0, FH + 0.002, FH + 0.12, f, "trim"); continue; }                  // the room over the stairs has only a low edge
       if (f === roof - 1 && terrace) continue;
       const covered: Span[] = above && Math.abs(face(above, s) - face(r, s)) < 0.01 ? [span(above, s)] : [];
-      for (const [a, b] of without(span(r, s), covered)) { const inset = flat(s) ? 0 : EDGE; edge(r, s, a + inset, b - inset, a, b, 1, f, s === road); }                                                // so that corners do not overlap
+      for (const [a, b] of without(span(r, s), covered)) {
+        const inset = flat(s) ? 0 : EDGE, mid = (a + b) / 2, e = 0.05, from = boxes.length, near: [number, number] = flat(s) ? [mid, face(r, s) + (s === "N" ? -e : e)] : [face(r, s) + (s === "E" ? -e : e), mid];
+        if (deck(f, ...near)) edge(r, s, a + inset, b - inset, a, b, terrace?.parapet_height ?? 1.2, f, s === road);
+        else beside(r, s, a, b, -EDGE, 0, FH + 0.002, FH + 0.12, f, "trim");
+        for (const q of boxes.slice(from)) Object.assign(q, { floor: f + 1, deck: true });
+      }                                                // so that corners do not overlap
     }
   }
   if (terrace) for (const [x, y, w, h] of terrace.parapet) {

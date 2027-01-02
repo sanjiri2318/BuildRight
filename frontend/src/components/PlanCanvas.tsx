@@ -72,6 +72,7 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
   const rect = (x: number, y: number, w: number, h: number) => ({ x, y: H - y - h, width: w, height: h });
   const rooms = plan.rooms.filter((r) => r.floor === floor);
   const top = floor === plan.floors ? plan.terrace : null, open = plan.terrace?.outside, foot = top ? ([top.x, top.y, top.w, top.h] as const) : drawing.footprints[floor];
+  const decks = (plan.decks ?? []).filter((k) => k.floor === floor);
   const bad = new Set(view.checks.filter((c) => c.status === "FAIL" || c.status === "WARN").flatMap((c) => c.targets));
   const road = plan.plot.road_sides[0];
   const [rx, ry] = { N: [W / 2, -0.35], S: [W / 2, H + 0.75], E: [W + 0.55, H / 2], W: [-0.55, H / 2] }[road];
@@ -99,6 +100,7 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
         <rect {...rect(zone.x, zone.y, zone.w, zone.h)} className="zone" />
         <text x={rx} y={ry} className="road" transform={road === "E" ? `rotate(90 ${rx} ${ry})` : road === "W" ? `rotate(-90 ${rx} ${ry})` : undefined}>{t("road")} {len(plan.plot.road_width_m, unit)}</text>
         {!foot && <text x={zone.x + zone.w / 2} y={Y(zone.y + zone.h / 2)} className="zone-label">{len(zone.w, unit)} × {len(zone.h, unit)}</text>}
+        {decks.map((k, i) => <rect key={i} {...rect(k.x, k.y, k.w, k.h)} className={k.door ? "roof deck" : "roof plain"} />)}
         {top && <rect {...rect(top.x, top.y, top.w, top.h)} className="roof" />}
         {top?.parapet.map(([x, y, w, h], i) => <rect key={i} {...rect(x, y, w, h)} className="parapet"><title>{`${Math.round(top.parapet_height * 1000)} mm`}</title></rect>)}
         {open && (
@@ -171,6 +173,10 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
         {drawing.yard.filter((f) => (f.floor ?? 0) === floor).map((f) => {                                                   // what stands in the middle of something else is named above it
           const [x, y, w, h] = f.rect, holds = drawing.yard.some((q) => q.within === f.id), size = Math.min(0.2, Math.max(0.13, (w * 1.6) / (f.name.length * 0.6)));
           return <text key={f.id} className="yard-name" x={x + w / 2} y={f.within ? Y(y + h) - 0.06 : holds || ["statue", "swing", "bench", "tulsi", "lamp", "well"].includes(f.kind) ? Y(y) + size * 1.05 : Y(y + h / 2) + size * 0.35} fontSize={size}>{f.name}</text>;
+        })}
+        {decks.filter((k) => Math.min(k.w, k.h) >= 1).map((k, i) => {
+          const cx = k.x + k.w / 2, cy = Y(k.y + k.h / 2), turn = k.h > 1.6 * k.w, size = Math.min(0.26, Math.max(k.w, k.h) / 9);
+          return <g key={i} className="label" transform={turn ? `rotate(-90 ${cx} ${cy})` : undefined}><text x={cx} y={cy - size * 0.15} fontSize={size}>{t(k.door ? "deck" : "plainRoof")}</text><text x={cx} y={cy + size * 0.95} fontSize={size * 0.8} className="num">{len(k.w, unit)} × {len(k.h, unit)}</text></g>;
         })}
         {top && drawing.terrace_label && <g className="label"><text x={drawing.terrace_label[0]} y={Y(drawing.terrace_label[1])} fontSize={0.3}>{t("terrace")}</text><text x={drawing.terrace_label[0]} y={Y(drawing.terrace_label[1]) + 0.34} fontSize={0.22} className="num">{len(top.w, unit)} × {len(top.h, unit)}</text></g>}
         {foot && dim(foot[0], off(0.75), foot[0] + foot[2], off(0.75), len(foot[2], unit))}

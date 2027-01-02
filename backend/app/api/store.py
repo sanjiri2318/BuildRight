@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..ai import explainer
-from ..geometry import build, metrics, terrace, yard
+from ..geometry import build, decks, metrics, terrace, yard
 from ..geometry.plot import zone
 from ..interior.view import view as interior_view
 from ..models.db import OperationRow, PlanRow, Project, User
@@ -30,6 +30,8 @@ def load(db: Session, project: Project) -> Plan:
     plan = Plan(plot=r.plot_json, rooms=r.rooms_json, floors=r.floors, version=r.version, **r.openings_json, **r.structure_json)
     if plan.rooms and not plan.terrace:      # saved before houses had a terrace
         terrace.add(plan)
+    if plan.rooms and plan.decks is None:    # saved before open roofs had a door
+        decks.add(plan)
     return plan
 
 
@@ -43,7 +45,7 @@ def save(db: Session, project: Project, plan: Plan, ops: list[Operation], source
     d = plan.model_dump(mode="json")
     r = PlanRow(project_id=project.id, version=plan.version, floors=plan.floors, plot_json=d["plot"], rooms_json=d["rooms"],
                 openings_json={"doors": d["doors"], "windows": d["windows"]},
-                structure_json={"walls": d["walls"], "columns": d["columns"], "stairs": d["stairs"], "terrace": d["terrace"], "finish": d["finish"],
+                structure_json={"walls": d["walls"], "columns": d["columns"], "stairs": d["stairs"], "terrace": d["terrace"], "decks": d["decks"], "finish": d["finish"],
                                 "drawn": d["drawn"], "links": d["links"], "exact": d["exact"],
                                 "features": d["features"], "garden": d["garden"], "variant": d["variant"], "scheme": d["scheme"]},
                 checks_json=[c.model_dump() for c in run_all(plan)])

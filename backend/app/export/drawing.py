@@ -113,6 +113,11 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
     if plan.terrace and floor == plan.floors:       # under everything that stands on it
         t = plan.terrace
         out.append(Shape("STAIRS", "rect", (t.x, t.y, t.w, t.h)))
+    for k in plan.decks or []:
+        if k.floor == floor:
+            out.append(Shape("STAIRS", "rect", (k.x, k.y, k.w, k.h)))
+            out += [Shape("TEXT", "text", (k.x + k.w / 2, k.y + k.h / 2 + dy, size), words, data={"up": k.h > 1.6 * k.w}) for dy, size, words in
+                    ((0.12, 0.2, "Open terrace" if k.door else "Roof"), (-0.2, 0.17, f"{_feet(k.w)} x {_feet(k.h)}")) if min(k.w, k.h) >= 1]
     rooms = {r.id: r for r in plan.rooms}
     openings = [o for o in [*plan.doors, *plan.windows] if rooms[o.room].floor == floor]
     holes = [build.opening_rect(plan, o) for o in openings]
