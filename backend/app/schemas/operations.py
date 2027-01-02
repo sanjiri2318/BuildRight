@@ -325,6 +325,7 @@ class StartOver(Params):
 class Note(Params):
     """Something to tell the user with the answer. It changes nothing."""
     text: str = Field(max_length=900)
+    first: bool = False                       # before anything else: why something is not possible
 
 
 class Undo(Params):

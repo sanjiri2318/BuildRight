@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from ..geometry import yard
 from ..geometry.plot import seen_from
 from ..interior import things
+from ..ops.engine import APART, OTHER
 from ..ops.fittings import LOOKS
 from ..schemas.operations import Operation
 from ..schemas.plan import Plan
@@ -679,6 +680,7 @@ class Reader:
     def operations(self) -> list[Operation]:
         ops: list[Operation] = []
         self.notes: list[str] = []
+        self.why_not: list[str] = []          # what is not possible, said before anything else
 
         def op(name: str, **p) -> None:
             ops.append(Operation(op=name, params={k: v for k, v in p.items() if v not in (None, False, "", [])}))
@@ -725,7 +727,7 @@ class Reader:
             self.notes.append(say("maker_size", self.lang))
         self._looks(op)
         for word in dict.fromkeys(self.unknown):
-            self.notes.append(say(f"no_{word}", self.lang))
+            self.why_not.append(say(f"no_{word}", self.lang))
         if self.up_room:
             self.notes.append(say("room_on_roof", self.lang))
         if not ops and not self.notes:
@@ -792,7 +794,7 @@ class Reader:
     def _room(self, op, kind: str, floor: int | None, x: Item | None = None, **p) -> str:
         x = x or Item(kind, True)
         type_ = {**{k: "passage" for k in ("balcony", "dressing", "store", "utility", "sitout")}, "study": "bedroom", "library": "bedroom", "office": "bedroom", "gym": "bedroom", "theatre": "hall", "servant": "bedroom", "prayer": "pooja", "courtyard": "passage", "shop": "hall", "custom": "bedroom"}.get(kind, kind)
-        n = 1
+        n = APART if kind in OTHER else 1
         while f"{type_}_{n}" in self.taken:
             n += 1
         rid = f"{type_}_{n}"
@@ -1094,6 +1096,8 @@ def read(text: str, plan: Plan, selected: str | None, lang: str, fresh: bool, na
         r.notes.insert(0, say("read_bhk", lang, total=r.read_as[0], down=r.read_as[1], up=r.read_as[2]))
     if fresh and plan.rooms:
         ops.insert(0, Operation(op="start_over", params={}))
+    if r.why_not:
+        ops.append(Operation(op="note", params={"text": " ".join(r.why_not)[:900], "first": True}))
     if r.notes:
         ops.append(Operation(op="note", params={"text": " ".join(r.notes)[:900]}))
     return ops

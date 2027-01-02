@@ -1,6 +1,7 @@
 """Whatever the user wishes for: new things, unknown names, lifts, courtyards, and changes in everyday words."""
 import pytest
 from app.ai import interpreter
+from app.export import drawing
 from app.geometry import decks, yard
 from app.geometry.plot import mm
 from app.interior.design import design
@@ -145,3 +146,32 @@ def test_a_music_room_with_a_piano_has_one_piano():
 def test_bedrooms_are_not_corridors_on_a_large_plot():
     plan, *_ = tell(empty(60, 80, "S", 30), "2 floor 3bhk with lift, pooja like a temple")
     assert all(max(r.w, r.h) < 2 * min(r.w, r.h) for r in plan.rooms if r.type == "bedroom")
+
+
+def test_a_basement_is_explained_first_and_changes_nothing_that_is_there(home, user):
+    got = ops(home, "basement car parking")
+    assert [name for name, _ in got] == ["note"] and got[0][1]["first"]
+    p = user.post("/api/v1/projects", json={"name": "Cellar", "plot": {"width": 50, "depth": 70, "road_width": 30, "road_sides": ["S"]}}).json()["project_id"]
+    assert user.post(f"/api/v1/projects/{p}/chat", json={"text": "3bhk with basement car parking and garden"}).json()["reply"].startswith("Rooms under the ground are not planned")
+
+
+def test_other_rooms_take_no_number_from_the_bedrooms():
+    plan, *_ = tell(empty(60, 80, "S", 30), "2 floor 3bhk house with a lift and a music room")
+    plan, *_ = tell(plan, "my parents are old, they need a bedroom downstairs")
+    assert sorted(r.id for r in plan.rooms if r.type == "bedroom" and not r.style.get("use")) == ["bedroom_1", "bedroom_2", "bedroom_3", "bedroom_4"]
+
+
+@pytest.mark.parametrize("side", "NSEW")
+def test_the_lift_is_out_of_the_way_of_the_front_door(side):
+    plan, *_ = tell(empty(60, 80, side, 30), "2 floor 3bhk house with a lift, a courtyard, a pooja room like a temple, a music room with a piano, and a throne in the hall")
+    f, hall = of(plan, "lift")[0], next(r for r in plan.rooms if r.id == "hall_1")
+    d = next(d for d in plan.doors if d.room == hall.id and d.to is None)
+    lo = (hall.x if d.wall in "NS" else hall.y) + d.offset
+    a, b = (f.x, f.x + f.w) if d.wall in "NS" else (f.y, f.y + f.h)
+    assert f.w and (b <= lo + 1e-6 or a >= lo + d.width - 1e-6) and f.wall != d.wall
+    throne = of(plan, "custom")[0]
+    assert throne.w and any(s.text == throne.label for s in drawing.shapes(plan, 0))
+    for n in range(plan.floors):              # the shaft and its name are drawn on every floor, and not on the terrace
+        assert sum(s.text == "Lift" for s in drawing.shapes(plan, n)) == 1
+        assert any(s.kind == "rect" and s.at == (f.x, f.y, f.w, f.h) for s in drawing.shapes(plan, n))
+    assert not any(s.text == "Lift" for s in drawing.shapes(plan, plan.floors))

@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from ..geometry import build, terrace, yard
 from ..geometry.plot import zone
-from ..interior import symbols
+from ..interior import symbols, things
 from ..interior.design import design
 from ..interior.things import THINGS
 from ..schemas.plan import FT, Plan
@@ -161,6 +161,14 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
                 out.append(Shape("TEXT", "text", (f.x + f.w / 2, f.y - 0.16, 0.17), _called(f)))
     out += _inside(plan, floor, sheets)
     d = design(plan)
+    if "plan" in sheets:                      # a block says nothing without its name
+        out += [Shape("TEXT", "text", (f.x + f.w / 2, f.y + f.h / 2 - 0.05, max(0.09, min(0.14, f.w * 1.5 / len(_called(f))))), _called(f))
+                for f in plan.features if things.named(f) and f.floor == floor]
+    for f in plan.features:
+        if f.kind == "lift" and f.w and floor < plan.floors:                      # the shaft goes through every floor
+            a, b = f.x + f.w, f.y + f.h
+            out += [Shape("FURNITURE", "rect", (f.x, f.y, f.w, f.h)), Shape("FURNITURE", "line", (f.x, f.y, a, b)), Shape("FURNITURE", "line", (f.x, b, a, f.y)),
+                    Shape("TEXT", "text", (f.x + f.w / 2, f.y + 0.1, 0.17), _called(f))]
     out += _terrace(plan, floor, d)
     for r in plan.rooms:
         if r.floor != floor:

@@ -154,5 +154,13 @@ THEMES: list[tuple[str, tuple[str, ...]]] = [
 ]
 
 
+def named(f) -> bool:
+    """Whether a thing in a room needs its name on the plan, because from above it is only a block."""
+    if not f.inside or not f.w or f.kind == "lift":
+        return False
+    t = THINGS.get(f.kind)
+    return f.kind == CUSTOM or t is not None and not t.mount and f.w >= 0.5 and f.w * f.h >= 0.35 and len(t.en) * 0.054 <= f.w + 0.3
+
+
 def themed(name: str) -> tuple[str, ...]:
     return next((things for words, things in THEMES if re.search(words, name, re.I)), ("sidetable", "chair"))

@@ -31,7 +31,7 @@ export interface Point { id: string; kind: string; room: string; floor: number; 
 export interface Board { id: string; kind: "main" | "bedside" | "panel"; room: string; at: string; floor: number; x: number; y: number; wall: Side; name: string; holds: { name: string; n: number }[]; keys: ["switch" | "big" | "regulator" | "socket", string | null][] }
 export interface Choice { part: string; name: string; value: string; options: { value: string; name: string }[] }
 export interface Interior {
-  items: Item[]; points: Point[]; boards: Board[]; ceilings: { room: string; style: "plain" | "border" | "full"; name: string; clear: number }[];
+  items: (Item & { named?: boolean })[]; points: Point[]; boards: Board[]; ceilings: { room: string; style: "plain" | "border" | "full"; name: string; clear: number }[];
   circuits: { id: string; floor: number; name: string; points: number; watts: number; wire: number; run: number; rooms: string[] }[];
   load_kw: number; tank_litres: number; tank: [number, number, number] | null; features: Record<string, Side>; finish: Finish; paints: PaintSet[]; house: { part: "cladding" | "railing" | "terrace" | "drive"; name: string; options: { value: string; name: string }[] }[]; people: number; sheets: Record<string, Record<string, Mark[]>>;
   steps: Record<string, [number, number, number, number][]>; labels: Record<string, [number, number]>; labels2: Record<string, [number, number]>;

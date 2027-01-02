@@ -16,6 +16,11 @@ ROOF_STAIRS = re.compile(
     rf"|\b{PLACE % 'c'}\s+{STEPS}\s*(?:to|for)\s+(?:the\s+)?(?:terrace|roof))\b", re.I)
 
 
+# a car space under the house: the answer says why not, and adds no other one to a house that is there
+UNDER = re.compile(r"\b(?:basement|cellar|under\s*ground)\s*(?:for\s+(?:the\s+|my\s+)?)?(?:(?:cars?|bikes?|vehicles?|two\s*wheelers?)\s*)?(?:parking|garage|car\s*(?:space|porch|shed))(?:\s*(?:area|space|lot))?"
+                   r"|\b(?:car\s*)?(?:parking|garage)\s*(?:space|area)?\s*(?:in|under|at)\s*(?:the\s*|an?\s*)?(?:basement|cellar|under\s*ground)", re.I)
+
+
 def _read(plain: str, plan: Plan, selected: str | None, lang: str) -> list[Operation]:
     text, names = brief.unnamed(brief.tidy(plain), True)
     kind = brief.wants(text, plan, bool(names))
@@ -34,7 +39,7 @@ def _read(plain: str, plan: Plan, selected: str | None, lang: str) -> list[Opera
 
 def _changes(text: str, plan: Plan, selected: str | None, lang: str) -> list[Operation]:
     """A message about the house that is there. Each request in it goes to the reader that knows its words."""
-    t = everyday.lead(brief.tidy(text))
+    t = everyday.lead(UNDER.sub("basement", brief.tidy(text)))
     parts = everyday.clauses(t)
     if len(parts) < 2 or len(parts) > 12 or brief.wants(t, plan) in ("house", "design"):
         ops, rest = everyday.answer(t, plan, selected, lang)

@@ -54,11 +54,30 @@ def _shaft(plan: Plan, f: Feature):
                     cost = (0 if at in ends else 1.5) + sum(o[1] for o in on)
                     if near:
                         cost += (abs(x + a / 2 - 1000 * (near.x + near.w / 2)) + abs(y + b / 2 - 1000 * (near.y + near.h / 2))) / 3000
+                    cost += _in_view(plan, base, box, wall)
                     if best is None or cost < best[0] - 1e-9:
                         best = cost, box, wall, base
         if best:
             return best[1:]
     return None
+
+
+def _in_view(plan: Plan, room: Room, box, wall: str) -> float:
+    """What it costs to have the lift in the way of the eye, or its back to the people, when they come in at the front door."""
+    worst = 0.0
+    for d in plan.doors:
+        if d.to or d.room != room.id or d.kind == "gate":
+            continue
+        x0, y0, x1, y1 = (mm(v) for v in (room.x, room.y, room.x + room.w, room.y + room.h))
+        a = mm(d.offset) + (x0 if d.wall in "NS" else y0)
+        b = a + mm(d.width)
+        ahead = (a, y0, b, y1) if d.wall in "NS" else (x0, a, x1, b)
+        from_x, from_y = {"N": ((a + b) / 2, y1), "S": ((a + b) / 2, y0), "E": (x1, (a + b) / 2), "W": (x0, (a + b) / 2)}[d.wall]
+        front = _front(box, wall)
+        to_x, to_y = (front[0] + front[2] - box[0] - box[2]) / 2, (front[1] + front[3] - box[1] - box[3]) / 2
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        worst = max(worst, 6.0 * hits(box, ahead) + 3.0 * (to_x * (from_x - cx) + to_y * (from_y - cy) <= 0))
+    return worst
 
 
 def _level(spaces: dict[str, Space], level: list[Room], box, wall: str):

@@ -21,8 +21,10 @@ def room(plan: Plan, rid: str) -> Room:
     return r
 
 
-def new_id(plan: Plan, kind: str) -> str:
-    n = 1
+APART = 21          # a music room is planned as a bedroom, but it does not take a number from the bedrooms
+
+
+def new_id(plan: Plan, kind: str, n: int = 1) -> str:
     while any(r.id == f"{kind}_{n}" for r in plan.rooms):
         n += 1
     return f"{kind}_{n}"
@@ -42,7 +44,7 @@ def new_room(plan: Plan, kind: str, floor: int, **more) -> Room:
         r = Room(id=new_id(plan, "passage"), type="passage", floor=floor, style={"use": kind}, **more)
     elif kind in OTHER:
         base, without, extra = OTHER[kind]
-        r = Room(id=new_id(plan, base), type=base, floor=floor, style={"use": kind}, without=without, extra=extra, **more)
+        r = Room(id=new_id(plan, base, APART), type=base, floor=floor, style={"use": kind}, without=without, extra=extra, **more)
     else:
         r = Room(id=new_id(plan, kind), type=kind, floor=floor, **more)
     plan.rooms.append(r)

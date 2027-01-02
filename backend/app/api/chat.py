@@ -26,13 +26,13 @@ class ChatIn(BaseModel):
 def chat(pid: str, body: ChatIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = store.get_project(db, user, pid)
     before = store.load(db, p)
-    plan, changes, problems, question, told = before, [], [], None, []
+    plan, changes, problems, question, told, lead = before, [], [], None, [], []
     moved = False
     for op in interpreter.interpret(body.text, before, body.selected, body.lang):
         if op.op == "ask_clarification":
             question = op.params["question"]
         elif op.op == "note":
-            told.append(op.params["text"])
+            (lead if op.params.get("first") else told).append(op.params["text"])
         elif op.op in ("undo", "redo"):
             if not store.step(db, p, -1 if op.op == "undo" else 1):
                 problems.append(explainer.say("nothing_" + op.op, body.lang))
@@ -70,7 +70,7 @@ def chat(pid: str, body: ChatIn, user: User = Depends(current_user), db: Session
         parts.append(question)
     if done and plan.rooms and plan.terrace and (not before.rooms and not plan.stairs or plan.terrace.stairs == "none"):
         parts.append(explainer.say(f"stairs_{plan.terrace.stairs}", body.lang))
-    reply = "\n".join(parts) or explainer.say("rephrase", body.lang)
+    reply = "\n".join([*lead, *parts]) or explainer.say("rephrase", body.lang)
     db.add_all([Message(project_id=p.id, role="user", text=body.text), Message(project_id=p.id, role="ai", text=reply)])
     db.commit()
     return store.view(db, p, body.lang) | {"reply": reply, "operations": [o.model_dump() for o in done],

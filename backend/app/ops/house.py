@@ -269,11 +269,12 @@ def _names(rooms: list[Operation]) -> list[str]:
     out = []
     for r in rooms:
         kind = r.params["type"]
-        kind = "passage" if kind in engine.PLAIN else engine.OTHER.get(kind, (kind,))[0]
-        seen[kind] += 1
-        out.append(f"{kind}_{seen[kind]}")
+        apart = kind in engine.OTHER
+        kind = "passage" if kind in engine.PLAIN else engine.OTHER[kind][0] if apart else kind
+        seen[kind, apart] += 1
+        out.append(f"{kind}_{seen[kind, apart] + (engine.APART - 1 if apart else 0)}")
         for own, on in (("bathroom", r.params.get("own_bath") or r.params.get("l_shape")), ("passage", r.params.get("l_shape")), ("passage", r.params.get("balcony"))):
-            seen[own] += bool(on)
+            seen[own, False] += bool(on)
     return out
 
 

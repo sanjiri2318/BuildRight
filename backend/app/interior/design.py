@@ -60,7 +60,7 @@ def _design(plan_json: str) -> Design:
     plumbing = pipe(plan, spaces, spots)
     notes += [(what, "drain", rid) for what, rid in plumbing.notes]
     wiring = wire(plan, spaces, spots)
-    clear = {r.id: _label(spaces[r.id], [b for s in spots[r.id] for b in s.bodies]) for r in plan.rooms}
+    clear = {r.id: _label(spaces[r.id], [*(b for s in spots[r.id] for b in s.bodies), *spaces[r.id].columns]) for r in plan.rooms}
     clear2 = {r.id: _label(spaces[r.id], [(p.x - 330, p.y - 330, p.x + 330, p.y + 330) if p.kind == "fan" else (p.x - 200, p.y - 200, p.x + 200, p.y + 200)
                                           for p in wiring.points if p.room == r.id], 150) for r in plan.rooms}
     return Design(spaces, items, notes, wiring, plumbing, clear, clear2)

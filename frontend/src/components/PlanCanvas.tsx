@@ -110,12 +110,20 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
           </g>
         )}
         {floor === 0 && drawing.plants.map((p, i) => <g key={i} className={`plant ${p.kind}`}><circle cx={p.x} cy={Y(p.y)} r={p.r} />{p.kind === "tree" ? <circle cx={p.x} cy={Y(p.y)} r={p.r * 0.5} /> : <circle cx={p.x} cy={Y(p.y)} r={p.r * 0.35} />}</g>)}
-        {drawing.yard.filter((f) => (f.floor ?? 0) === floor).map((f) => <g key={f.id} className={`yard y-${f.kind}${selected === f.id ? " on" : ""}`} data-yard={f.id} onClick={() => pick(f.id)}><title>{`${f.name} ${Math.round(f.rect[2] * 1000)} × ${Math.round(f.rect[3] * 1000)} mm`}</title><Marks list={f.art} top={H} /></g>)}
+        {drawing.yard.filter((f) => f.kind !== "lift" && (f.floor ?? 0) === floor).map((f) => <g key={f.id} className={`yard y-${f.kind}${selected === f.id ? " on" : ""}`} data-yard={f.id} onClick={() => pick(f.id)}><title>{`${f.name} ${Math.round(f.rect[2] * 1000)} × ${Math.round(f.rect[3] * 1000)} mm`}</title><Marks list={f.art} top={H} /></g>)}
         {rooms.map((r) => (
           <rect key={r.id} {...rect(r.x, r.y, r.w, r.h)} className={`room t-${r.type}${r.style?.use ? ` u-${r.style.use}` : ""}${selected === r.id ? " on" : ""}${bad.has(r.id) ? " bad" : ""}`} data-room={r.id}
             role="button" tabIndex={0} aria-label={`${roomName(plan, r, lang)} ${len(r.w, unit)} × ${len(r.h, unit)}`} aria-pressed={selected === r.id}
             onClick={() => pick(r.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(selected === r.id ? null : r.id); } }} />
         ))}
+        {floor < plan.floors && drawing.yard.filter((f) => f.kind === "lift").map((f) => {                          // the shaft goes through every floor
+          const [x, y, w, h] = f.rect;
+          return (
+            <g key={f.id} className={`item${selected === f.id ? " on" : ""}`} data-yard={f.id} onClick={() => pick(f.id)}><title>{`${f.name} ${Math.round(w * 1000)} × ${Math.round(h * 1000)} mm`}</title>
+              <rect {...rect(x, y, w, h)} /><line x1={x} y1={Y(y)} x2={x + w} y2={Y(y + h)} /><line x1={x} y1={Y(y + h)} x2={x + w} y2={Y(y)} /><text className="yard-name" x={x + w / 2} y={Y(y) - 0.12} fontSize={0.2}>{f.name}</text>
+            </g>
+          );
+        })}
         {rooms.map((r) => fit?.steps[r.id] && <g key={r.id} className="steps">{fit.steps[r.id].map(([x1, y1, x2, y2], i) => <line key={i} x1={x1} y1={Y(y1)} x2={x2} y2={Y(y2)} />)}</g>)}
         {sheet === "plan" && fit?.items.filter((i) => i.floor === floor).map((i) => (
           <g key={i.id} className={`item${selected === i.id ? " on" : ""}`} data-item={i.id} onClick={() => pick(i.id)}><title>{`${i.name} ${Math.round(i.w * 1000)} × ${Math.round(i.d * 1000)} mm`}</title><Marks list={i.art} top={H} /></g>
@@ -170,9 +178,13 @@ export function PlanCanvas({ view, sheet }: { view: View; sheet: Sheet }) {
             </g>
           );
         })}
-        {drawing.yard.filter((f) => (f.floor ?? 0) === floor).map((f) => {                                                   // what stands in the middle of something else is named above it
+        {drawing.yard.filter((f) => f.kind !== "lift" && (f.floor ?? 0) === floor).map((f) => {                                                   // what stands in the middle of something else is named above it
           const [x, y, w, h] = f.rect, holds = drawing.yard.some((q) => q.within === f.id), size = Math.min(0.2, Math.max(0.13, (w * 1.6) / (f.name.length * 0.6)));
           return <text key={f.id} className="yard-name" x={x + w / 2} y={f.within ? Y(y + h) - 0.06 : holds || ["statue", "swing", "bench", "tulsi", "lamp", "well"].includes(f.kind) ? Y(y) + size * 1.05 : Y(y + h / 2) + size * 0.35} fontSize={size}>{f.name}</text>;
+        })}
+        {sheet === "plan" && fit?.items.filter((i) => i.floor === floor && i.named).map((i) => {                 // a block says nothing without its name
+          const [x, y, w, h] = i.rect;
+          return <text key={i.id} className="yard-name" x={x + w / 2} y={Y(y + h / 2) + 0.05} fontSize={Math.min(0.16, Math.max(0.1, (w * 1.5) / i.name.length))}>{i.name}</text>;
         })}
         {decks.filter((k) => Math.min(k.w, k.h) >= 1).map((k, i) => {
           const cx = k.x + k.w / 2, cy = Y(k.y + k.h / 2), turn = k.h > 1.6 * k.w, size = Math.min(0.26, Math.max(k.w, k.h) / 9);
