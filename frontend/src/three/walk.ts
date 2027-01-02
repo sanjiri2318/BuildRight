@@ -52,6 +52,7 @@ export function buildWorld(view: View, boxes: Box[], leaves: Leaf[], out: Exteri
     solids.push({ ...s, low: GROUND, door: g.move.id });
     reach(g.move.id, new Box3(new Vector3(s.x0, s.low, s.z0), new Vector3(s.x1, s.high, s.z1)), { move: g.move });
   }
+  if (view.drawing.lift) for (let f = 0; f < view.plan.floors; f++) { const [x, y, w, h] = view.drawing.lift.rect; solids.push({ x0: x - W / 2, x1: x + w - W / 2, z0: D / 2 - y - h, z1: D / 2 - y, low: f * FH, high: (f + 1) * FH - 0.13, item: "lift" }); }
   const climbs = stairs(view);
   for (const c of climbs) for (const b of c.steps) reach(`climb:${c.id}`, b);
   const kinds = new Map((view.interior?.items ?? []).map((i) => [i.id, i])), around = new Map<string, Box3>();
@@ -195,7 +196,7 @@ export function touch(world: World, ray: Ray, solids: Solid[], open: Opened, pla
     const place = (from: Box3) => { b.copy(from); if (turned) b.applyMatrix4(turned); if (put) b.applyMatrix4(put); return b; };
     if (!place(t.box).containsPoint(ray.origin) && !ray.intersectBox(b, hit)) continue;
     // only furniture and stairs are made of parts: a lamp or a switch behind the open side of a bed can still be reached
-    for (const part of /^(carry|climb)/.test(t.use) ? t.parts : [t.box]) {
+    for (const part of /^(carry|climb|lift)/.test(t.use) ? t.parts : [t.box]) {
       if (place(part).containsPoint(ray.origin) || !ray.intersectBox(b, hit)) continue;
       const d = hit.distanceTo(ray.origin) - (t.use.startsWith("switch") ? 0.03 : 0);
       if (d < at) { at = d; best = t; }
@@ -215,6 +216,14 @@ export function fits(world: World, solids: Solid[], item: string, place: Place):
   const over = (s: { x0: number; x1: number; z0: number; z1: number }, by = -0.01) => b.x0 < s.x1 + by && b.x1 > s.x0 - by && b.z0 < s.z1 + by && b.z1 > s.z0 - by;
   if (!inside || solids.some((s) => s.item !== item && !s.door && s.low < b.high && s.high > b.low + 0.05 && over(s))) return false;
   return !world.solids.some((s) => s.door?.startsWith("door:") && s.low < b.high && s.high > b.low && over(s, 0.45));
+}
+
+/** Where people stand when they step out of the lift, looking away from it. */
+export function landing(view: View): { x: number; z: number; yaw: number } | null {
+  const lift = view.drawing.lift;
+  if (!lift) return null;
+  const [x, y, w, h] = lift.rect, out = 0.55, [a, b, yaw] = { N: [x + w / 2, y - out, Math.PI], S: [x + w / 2, y + h + out, 0], E: [x - out, y + h / 2, Math.PI / 2], W: [x + w + out, y + h / 2, -Math.PI / 2] }[lift.wall];
+  return { x: a - view.plan.plot.width_m / 2, z: view.plan.plot.depth_m / 2 - b, yaw };
 }
 
 /** On the road in front of the gate, looking at the front door. */

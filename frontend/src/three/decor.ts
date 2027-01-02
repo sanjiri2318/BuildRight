@@ -53,7 +53,12 @@ export function decorate(view: View): Piece[] {
     };
     const books = (p: ReturnType<typeof put>, u: number, v: number, y: number, many: number, k: number) => { let at = u; for (let j = 0; j < many; j++) { const w = 0.022 + 0.008 * ((j * 7 + k) % 3), h = 0.18 + 0.02 * ((j * 5 + k) % 4); p((["cloth", "tail", "shade2", "accent", "dark", "pale2"] as Box["kind"][])[(j * 3 + k) % 6], block(w, h, 0.14, 0.003), at + w / 2, v, y); at += w + 0.002; } };
 
-    if (r.style?.use === "balcony" || r.style?.use === "sitout") {                                                              // plants at the ends, and two chairs where there is space
+    const yard = r.style?.use === "courtyard";
+    if (yard && Math.min(r.w, r.h) > 1.8) {                                                                                     // a bed of grass in the middle, with a stone edge
+      const [w, h] = [r.w * 0.42, r.h * 0.42], [x, y] = [r.x + (r.w - w) / 2, r.y + (r.h - h) / 2];
+      if (open(x, y, w, h)) { const p = against(add, [x, y, w, h], "S", W, D); p(surface("stone", "#b9b2a4", 0.9), block(w, 0.05, h, 0.012), w / 2, h / 2, 0.004); p(surface("grass", "#7fa650", 1), block(w - 0.16, 0.06, h - 0.16, 0.012), w / 2, h / 2, 0.006); }
+    }
+    if (yard || r.style?.use === "balcony" || r.style?.use === "sitout") {                                                              // plants at the ends, and two chairs where there is space
       const e = 0.08, s = 0.4, seat = 0.62, spots = [[r.x + e, r.y + e], [r.x + r.w - e - s, r.y + e], [r.x + e, r.y + r.h - e - s], [r.x + r.w - e - s, r.y + r.h - e - s]].filter(([x, y]) => open(x, y, s, s));
       spots.slice(0, Math.min(3, Math.floor((r.w * r.h) / 1.6))).forEach(([x, y], k) => pot(x + s / 2, y + s / 2, 0.75 + 0.12 * (k % 2)));
       const across = r.h > r.w, mid = across ? r.y + r.h / 2 : r.x + r.w / 2;

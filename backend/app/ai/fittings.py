@@ -64,6 +64,7 @@ ITEMS: list[tuple[str, str]] = [
     ("sofa", r"\bsofas?\b|சோபா\S*"), ("fridge", r"\bfridges?\b|refrigerators?|ஃ?பிரிட்ஜ\S*"), ("altar", r"(?:pooja|puja|god)\s*(?:shel(?:f|ves)|altars?|mandirs?|stands?|units?)|பூஜை\s*மேடை\S*"),
     ("toilet", r"\bcommodes?\b|\bclosets?\b"), ("shower", r"\bshowers?\b|ஷவர்\S*"),
 ]
+ITEMS_BY_KIND = dict(ITEMS)
 ADD = r"\badd\b|\bwant\b|\bneed\b|\binclude\b|\bgive\b|சேர்|வேண்டும்"
 TAKE = r"\bremove\b|\bdelete\b|\btake out\b|\bno\b|\bwithout\b|don'?t (?:want|need)|நீக்க|வேண்டாம்|எடுத்து"
 MOVE = r"\bmove\b|\bshift\b|\bput\b|\bplace\b|\bkeep\b|நகர்த்த|மாற்ற|வை(?:க்க|யுங்கள்)?(?!\w)|போடு"

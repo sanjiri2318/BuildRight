@@ -86,7 +86,7 @@ test("plot, chat, 2D, 3D, changes and downloads", async ({ page }) => {
 
   // walking inside: the gate opens, a click on the small plan goes upstairs, and Escape leads back
   await page.getByRole("button", { name: "Walk inside" }).click();
-  await expect(page.locator(".walk canvas")).toBeVisible();
+  await expect(page.locator(".walk canvas")).toBeVisible({ timeout: 20_000 });      // a slow computer needs a moment for the 3D
   await expect(page.locator(".walk-map .me")).toBeVisible();
   const middle = page.viewportSize()!;
   await page.waitForTimeout(1500);

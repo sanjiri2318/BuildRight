@@ -60,7 +60,8 @@ export function character(view: View, { shapes, blocks, road, main, strip, besid
     const last = drawing.footprints[top];
     if (!last || Math.abs(face(last, road) - face(front, road)) > 0.01) return undefined;
     const [p, q] = span(last, road);
-    return without([p, q], [...taken, ...stairs(road), ...Array.from({ length: plan.floors }, (_, f) => gaps(road, f).map((g): Span => [g.at[0] - 0.12, g.at[1] + 0.12])).flat()]).filter(([a, b]) => b - a >= need).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0];
+    const holy = plan.rooms.filter((r) => r.type === "pooja" && r.style?.look === "temple").map((r): Span => (flat(road) ? [r.x - 0.1, r.x + r.w + 0.1] : [r.y - 0.1, r.y + r.h + 0.1]));      // it has a tower of its own
+    return without([p, q], [...taken, ...holy, ...stairs(road), ...Array.from({ length: plan.floors }, (_, f) => gaps(road, f).map((g): Span => [g.at[0] - 0.12, g.at[1] + 0.12])).flat()]).filter(([a, b]) => b - a >= need).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0];
   };
   /** Stone, brick or wood on the lowest part of the walls. */
   const dado = (high: number) => {

@@ -1,10 +1,11 @@
 # Names and sentences for furniture, wiring, pipes, quantities and the list for the engineer.
-kinds: {statue: Statue, swing: Indoor swing, plant: Plant, fountain: Indoor fountain, bed: Bed, bedside: Bedside table, wardrobe: Cupboard, study: Study table, dresser: Dressing table, tv: TV unit, sofa: Sofa, coffee: Coffee table, table: Dining table, shoes: Shoe rack,
+kinds: {custom: Own item, statue: Statue, swing: Indoor swing, plant: Plant, fountain: Indoor fountain, bed: Bed, bedside: Bedside table, wardrobe: Cupboard, study: Study table, dresser: Dressing table, tv: TV unit, sofa: Sofa, coffee: Coffee table, table: Dining table, shoes: Shoe rack,
         counter: Kitchen counter, fridge: Fridge, washer: Washing machine, toilet: Toilet, shower: Shower, basin: Wash basin, altar: Pooja shelf, car: Car, sink: Kitchen sink, hob: Stove, wall_units: Cupboards above the counter}
-parts: {car: Type of car, car2: Second car, bed: Bed size, wardrobe: Cupboard doors, toilet: Toilet type, counter: Counter shape, cabinets: Kitchen cupboards, tv: TV unit, sofa: Sofa, table: Dining table, ceiling: Ceiling, switches: Switches,
+parts: {windows: Window size, car: Type of car, car2: Second car, bed: Bed size, wardrobe: Cupboard doors, toilet: Toilet type, counter: Counter shape, cabinets: Kitchen cupboards, tv: TV unit, sofa: Sofa, table: Dining table, ceiling: Ceiling, switches: Switches,
         lights: Lights, floor: Floor tiles, feature: Design of one wall, walltiles: Wall tiles, cladding: Strip by the front door, railing: Front railing, terrace: Terrace floor, drive: Path and car way,
         outer: Outside walls, second: Second colour, trim: Edges and bands, inside: Inside walls, accent: One wall in a room}
 choices:
+  windows: {usual: As large as the rules ask for, large: Larger, full: Nearly down to the floor}
   lights: {full: "Spot, strip and wall lights", simple: Tube lights only}
   floor: {vitrified: Vitrified tile, marble: Marble, granite: Granite, wood: Wood-look plank, terracotta: Terracotta, athangudi: Athangudi pattern, checks: Black and white checks, stone: Kota stone, antiskid: Anti-skid tile, paver: Paver}
   feature: {none: Same as the other walls, paint: Second colour, panels: Wooden panels, brick: Brick, stone: Stone, leaves: Leaf wallpaper, stripes: Striped wallpaper, geometry: Geometric pattern}

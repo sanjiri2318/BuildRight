@@ -11,7 +11,8 @@ import { setStorey } from "../three/materials";
 import { decorate } from "../three/decor";
 import { buildReal, hang, type Move, type Piece, type Screen, type Water } from "../three/real";
 import { CHANNELS, television } from "../three/tv";
-import { buildWorld, EYE, fits, floorAt, home, MOVABLE, moving, type Place, placing, REACH, roomAt, route, standing, start, step, type Target, lookDown, touch, type World } from "../three/walk";
+import { OwnNames } from "./ModelView3D";
+import { buildWorld, EYE, fits, floorAt, home, MOVABLE, moving, type Place, placing, REACH, roomAt, route, standing, landing, start, step, type Target, lookDown, touch, type World } from "../three/walk";
 import { LIGHTS, Switches, worked } from "./Switches";
 import { Boxes, Car, chosen, Contact, Door, FRONT, floorOf, Ground, Guard, Joined, lens, Outside, Shadows, Sky, type Style, Pieces, Tiles, Town, USUAL, usePaints } from "./scene";
 import { GROUND } from "../three/exterior";
@@ -332,6 +333,7 @@ export default function Walk3D({ view, leave }: { view: View; leave: () => void 
     if (kind === "open") return `${kinds.get(words(id)[0])?.name ?? ""}: ${t(open.has(id) ? "closeIt" : "openIt")}`;
     if (kind === "curtain") return t(open.has(use) ? "openCurtain" : "drawCurtain");
     if (kind === "climb") return t(route(world.climbs.find((c) => c.id === id)!, me.current).up ? "goUp" : "goDown");
+    if (kind === "lift") { const [from, to] = id.split(":").map(Number); return t(to > from ? "liftUp" : "liftDown"); }
     if (kind === "tap") return t(taps.has(id) ? "tapOff" : "tapOn");
     if (kind === "tv") return t("useRemote");
     if (kind === "lamp") return `${t("lamp")}: ${t(on[use] ? "turnOff" : "turnOn")}`;
@@ -414,6 +416,10 @@ export default function Walk3D({ view, leave }: { view: View; leave: () => void 
     if (kind === "door" || kind === "gate" || kind === "curtain") { setOpen(flip(open, target.use)); sound([kind === "gate" ? 180 : 230, 150], 0.09); if (kind !== "curtain") finish(kind); }
     else if (kind === "open") { setOpen(flip(open, id)); sound([260, 190], 0.06); finish("cupboard"); }
     else if (kind === "climb") { const m = me.current; m.goal = null; m.stuck = 0; m.climb = { way: [...route(world.climbs.find((c) => c.id === id)!, m).way], on: false }; setPanel(null); setBegin((n) => n + 1); finish("stairs"); }
+    else if (kind === "lift") {
+      const to = Number(id.split(":")[1]), spot = landing(view);
+      if (spot) { Object.assign(me.current, { ...spot, y: to * FH, eye: to * FH + EYE, goal: null, climb: null, pitch: 0 }); last.current = 0; setPanel(null); sound([880, 660], 0.35, 0.08); moved(); setBegin((n) => n + 1); }
+    }
     else if (kind === "tap") { setTaps(flip(taps, id)); sound([900], 0.05); finish("water"); }
     else if (kind === "tv") { if (locked === "on") watch(id, tv[id] === undefined ? 0 : null); else { setPanel(target.use); if (tv[id] === undefined) watch(id, 0); } }
     else if (kind === "lamp") power(target.use);
@@ -477,7 +483,7 @@ export default function Walk3D({ view, leave }: { view: View; leave: () => void 
     <Town view={view} evening={evening} />
     <Ground at={[0, GROUND, 0]} size={[W, D]} colour="#7fa650" pattern="grass" />
     <Boxes list={boxes} style={style} />
-    <Pieces list={out.shapes} style={style} />
+    <Pieces list={out.shapes} style={style} /><OwnNames view={view} real />
     <Outside name={view.name} out={out} reach={reach} front={front} evening={evening} lamps={0} />
     {plan.rooms.map(floorOf).map((r) => <Tiles key={r.id} room={r} view={view} at={[r.x + r.w / 2 - W / 2, r.floor * FH + 0.005, D / 2 - r.y - r.h / 2]} />)}
   </>, [view, plan, out, boxes, style, evening, front, reach, W, D, FH]);

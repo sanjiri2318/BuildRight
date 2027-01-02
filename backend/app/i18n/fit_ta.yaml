@@ -1,10 +1,11 @@
 # fit_en.yaml in Tamil. Both files need the same keys.
-kinds: {statue: சிலை, swing: ஊஞ்சல், plant: செடி, fountain: நீரூற்று, bed: கட்டில், bedside: கட்டில் பக்க மேசை, wardrobe: அலமாரி, study: படிப்பு மேசை, dresser: அலங்கார மேசை, tv: டிவி யூனிட், sofa: சோபா, coffee: காபி மேசை, table: உணவு மேசை, shoes: காலணி அலமாரி,
+kinds: {custom: உங்கள் பொருள், statue: சிலை, swing: ஊஞ்சல், plant: செடி, fountain: நீரூற்று, bed: கட்டில், bedside: கட்டில் பக்க மேசை, wardrobe: அலமாரி, study: படிப்பு மேசை, dresser: அலங்கார மேசை, tv: டிவி யூனிட், sofa: சோபா, coffee: காபி மேசை, table: உணவு மேசை, shoes: காலணி அலமாரி,
         counter: சமையல் மேடை, fridge: ஃபிரிட்ஜ், washer: சலவை இயந்திரம், toilet: கழிப்பறை, shower: ஷவர், basin: கை கழுவும் தொட்டி, altar: பூஜை மேடை, car: கார், sink: சமையலறை தொட்டி, hob: அடுப்பு, wall_units: மேடைக்கு மேல் அலமாரிகள்}
-parts: {car: கார் வகை, car2: இரண்டாவது கார், bed: கட்டில் அளவு, wardrobe: அலமாரி கதவுகள், toilet: கழிப்பறை வகை, counter: மேடை வடிவம், cabinets: சமையலறை அலமாரிகள், tv: டிவி யூனிட், sofa: சோபா, table: உணவு மேசை, ceiling: கூரை, switches: சுவிட்சுகள்,
+parts: {windows: ஜன்னல் அளவு, car: கார் வகை, car2: இரண்டாவது கார், bed: கட்டில் அளவு, wardrobe: அலமாரி கதவுகள், toilet: கழிப்பறை வகை, counter: மேடை வடிவம், cabinets: சமையலறை அலமாரிகள், tv: டிவி யூனிட், sofa: சோபா, table: உணவு மேசை, ceiling: கூரை, switches: சுவிட்சுகள்,
         lights: விளக்குகள், floor: தரை டைல்ஸ், feature: ஒரு சுவரின் வடிவமைப்பு, walltiles: சுவர் டைல்ஸ், cladding: முன்கதவு பக்கப் பட்டை, railing: முன் கைப்பிடி, terrace: மொட்டை மாடித் தரை, drive: பாதையும் கார் வழியும்,
         outer: வெளிச் சுவர்கள், second: இரண்டாம் நிறம், trim: ஓரங்களும் பட்டைகளும், inside: உள் சுவர்கள், accent: அறையின் ஒரு சுவர்}
 choices:
+  windows: {usual: விதிகள் கேட்கும் அளவு, large: பெரியது, full: தரை வரை}
   lights: {full: "ஸ்பாட், ஸ்ட்ரிப், சுவர் விளக்குகள்", simple: டியூப் விளக்கு மட்டும்}
   floor: {vitrified: விட்ரிஃபைட் டைல், marble: மார்பிள், granite: கிரானைட், wood: மரத் தோற்றப் பலகை, terracotta: டெரகோட்டா, athangudi: ஆத்தங்குடி டைல், checks: கருப்பு வெள்ளைக் கட்டம், stone: கோட்டா கல், antiskid: வழுக்காத டைல், paver: பேவர் கல்}
   feature: {none: மற்ற சுவர்கள் போல, paint: இரண்டாம் நிறம், panels: மரப் பலகை, brick: செங்கல், stone: கல், leaves: இலை வால்பேப்பர், stripes: கோடு வால்பேப்பர், geometry: வடிவியல் வடிவம்}

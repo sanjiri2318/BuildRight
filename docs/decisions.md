@@ -78,6 +78,17 @@ Which room a word belongs to follows from where it stands in the sentence. A wis
 **A house with wishes is planned around its middle.** `geometry/compose.py` puts the hall and stairs in the middle and the other rooms on the sides asked for, tries many arrangements from a fixed seed and keeps the best.
 The same words always give the same house. "Another design" uses another seed. When too much is asked for the plot, a second floor is added, unless the user wants one floor; then exact sizes, dressing corners and balconies are given up, and the answer says so.
 
+**Nothing is turned down because its name is new.** `interior/things.py` lists about a hundred things with their sizes and where they stand. A room with any name becomes a room with that name, with furniture to match where the name is known.
+A thing that is not in the list is drawn as a block under the user's own word. What is unsafe or does not fit is refused, with the nearest thing that works.
+
+**Changes in everyday words.** `ai/everyday.py` reads sentences such as "the kitchen is too small" or "my parents are old, they need a bedroom downstairs" and answers questions about the plan. It changes the plan only through the same operations as every other request.
+
+**A courtyard is a room without a roof.** The slab, the deck and the roof leave it open, and doors and windows may open to it. No room stands over it where the plot allows; when an upper floor does cover it, the answer says so.
+
+**A lift goes through every floor at the same place.** It stands in the hall, and the furniture keeps a path to its door on each floor.
+
+**A pooja built like a temple shows outside too.** With nothing above it a tower stands on the roof; with a floor above it the tower is carved on the outer wall.
+
 **Things on the terrace keep clear of the stairs and the tank.** Water and soil are heavy, so the answer asks the user to have an engineer check the slab. A swimming pool is not put there.
 
 **The "L shape" of a bedroom** is the bedroom with an open dressing corner around its bathroom.
@@ -88,7 +99,7 @@ The same words always give the same house. "Another design" uses another seed. W
 - Printed sizes often lose their foot mark when a picture is read (16'6" becomes 166"). The mark is worked out from the shape of the room and the other sizes. A size that does not fit them is left empty. In 12 test pictures, 66 of 72 sizes were read, 6 were left empty and none was wrong.
 - In our own test drawings (plans, sketches and photos made for the test) 308 of 320 rooms were found without help. Real drawings vary more.
 - Wiring and pipe lines show a sensible route, not every bend. Beams are not known, so a pipe or wire may have to move. Upper-floor drains go down outside the wall.
-- The drain outside runs to the road. A septic tank, borewell, sump, rainwater pit and solar panels are not drawn; the engineer's page lists the first questions.
+- The drain outside runs to the road. A septic tank, borewell, sump, rainwater pit and solar panels are drawn only when asked for, in a usual size and without pipes or wires; the engineer's page lists the first questions.
 - Quantities leave out steel, cement, sand and bricks, because those depend on the engineer's design. Nothing is added for waste and no prices are given.
 - Furniture has standard sizes. In the plan it moves from wall to wall, not freely by dragging.
 - If extra furniture is added to a very small room, the walk-through may not let you past it.
@@ -98,7 +109,10 @@ The same words always give the same house. "Another design" uses another seed. W
   for 2BHK, parking and an attached bathroom on one floor, but not for a pooja room as well.
 - A large house on a tight plot can take 5 to 10 seconds to work out.
 - On a very tight plot a bedroom can end up behind another bedroom, or a hall can be long and narrow. The check names the rooms.
-- A lift, basement, solar panels, courtyard and some other wishes are understood but not drawn; the answer says so.
+- Only words and patterns written into the app are understood. A long or vague sentence can be misread; the answer always says what was done, and "undo" takes it back.
+- A thing without a known shape is a wooden block with its name on it. Its size is a guess until the user gives one.
+- Not planned: rooms under the ground, a separate entrance to an upper floor, a ceiling higher than one floor, a house turned away from its road, and a room built on the terrace (add a floor instead). The answer says so and offers what comes closest.
+- A lift is a shaft of a usual size. The supplier gives the real pit, headroom and doors. It does not go up to the terrace.
 - Drawings and the PDF are in English; the list to buy follows the language on screen. A room renamed in Tamil keeps its English room type there.
 - The Tamil text has not been reviewed by a second Tamil speaker.
 - Speech needs a browser that supports it, such as Chrome or Edge. How well it hears Tamil depends on the browser.

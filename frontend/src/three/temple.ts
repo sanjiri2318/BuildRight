@@ -1,6 +1,7 @@
 import type { Side, View } from "../api/types";
 import type { Box } from "./buildScene";
 import { farFoot } from "./buildScene";
+import type { Exterior } from "./exterior";
 import { figure } from "./figures";
 import { FACE } from "./garden";
 import { surface } from "./materials";
@@ -27,6 +28,47 @@ export function gopuram(put: Put, w: number, d: number, low: number, high: numbe
   for (let i = 0; i < n; i++) put("brass", turned([[0.018, 0], [0.034, 0.03], [0.036, 0.05], [0.014, 0.075], [0.02, 0.09], [0.006, 0.12], [0, 0.16]].map(([r, h]): [number, number] => [r * (pot / 0.16), h * (pot / 0.16)]), 14), (i - 1) * w * 0.13, y + 0.02, d * 0.3);
 }
 const COLUMN = (h: number, r = 0.075): [number, number][] => [[0, 0], [r * 1.35, 0], [r * 1.35, 0.08], [r, 0.12], [r * 1.15, 0.2], [r * 0.8, 0.27], [r * 0.85, h * 0.45], [r * 1.05, h * 0.48], [r * 0.8, h * 0.52], [r * 0.75, h - 0.34], [r * 1.2, h - 0.28], [r * 0.8, h - 0.22], [r * 1.5, h - 0.08], [r * 1.5, h], [0, h]];
+
+/** A temple tower with four faces, as it stands on the roof over the shrine. */
+function vimana(w: number, h: number): { kind: Kind; shape: ReturnType<typeof block> }[] {
+  const out: { kind: Kind; shape: ReturnType<typeof block> }[] = [], tiers = 4, base = h * 0.1, each = (h * 0.62) / tiers, at = (kind: Kind, g: ReturnType<typeof block>, x = 0, y = 0, z = 0) => out.push({ kind, shape: g.translate(x, y, z) });
+  at(STONE, block(w, base, w, 0.012)); at(RED, block(w + 0.06, 0.05, w + 0.06, 0.01), 0, base);
+  for (let k = 0; k < tiers; k++) {
+    const a = w * (0.92 - k * 0.15), y = base + 0.05 + k * each, n = Math.max(3, Math.round(a / 0.22));
+    at(STONE, block(a * 0.9, each * 0.68, a * 0.9, 0.01), 0, y); at(k % 2 ? GREEN : RED, block(a + 0.03, each * 0.15, a + 0.03, 0.01), 0, y + each * 0.64); at("brass", block(a, each * 0.07, a, 0.004), 0, y + each * 0.79);
+    for (let s = 0; s < 4; s++) for (let i = 0; i < n; i++) {
+      const u = ((i + 0.5) / n - 0.5) * a * 0.88, turn = (g: ReturnType<typeof block>, out: number, up: number) => g.translate(u, up, out).rotateY((s * Math.PI) / 2);
+      out.push({ kind: i === (n - 1) / 2 ? "dark" : i % 2 ? GREEN : "brass", shape: turn(soft((a / n) * 0.55, each * 0.5, 0.07, 0.7, 0.9, 8), a * 0.45, y + each * 0.08) }, { kind: STONE, shape: turn(soft((a / n) * 0.62, each * 0.3, 0.1, 0.9, 0.9, 8), a * 0.44, y + each * 0.84) });
+    }
+  }
+  const y = base + 0.05 + h * 0.62, r = w * 0.27;
+  at(STONE, turned([[0, 0], [r * 0.8, 0], [r * 0.75, h * 0.03], [r * 1.05, h * 0.05], [r * 1.08, h * 0.09], [r * 0.8, h * 0.15], [r * 0.3, h * 0.18], [0, h * 0.19]], 8), 0, y); at(RED, turned([[r * 0.85, 0], [r * 1.12, 0.012], [r * 1.12, 0.035], [r * 0.85, 0.045]], 8), 0, y + h * 0.045);
+  at("brass", turned([[0, 0], [0.05, 0], [0.095, 0.05], [0.1, 0.09], [0.04, 0.14], [0.055, 0.17], [0.015, 0.24], [0, 0.32]].map(([p, q]): [number, number] => [p * (h / 2), q * (h / 2)]), 18), 0, y + h * 0.185);
+  return out;
+}
+
+/** What shows from outside that a pooja room is a small temple: a tower on the roof over it, or a carved one on its outer wall when there is a floor above. */
+export function towers(view: View): { shapes: Exterior["shapes"]; blocks: Box[] } {
+  const { plan, drawing } = view, W = plan.plot.width_m, D = plan.plot.depth_m, FH = drawing.floor_height, shapes: Exterior["shapes"] = [], blocks: Box[] = [], road = plan.plot.road_sides[0];
+  for (const [x, y, w, d, f] of drawing.towers ?? []) {
+    const cx = x + w / 2 - W / 2, cz = D / 2 - y - d / 2, h = Math.min(2.4, w * 1.45);
+    for (const m of vimana(w, h)) shapes.push({ kind: m.kind, shape: m.shape.translate(cx, f * FH, cz), floor: f, deck: f < plan.floors });
+    blocks.push({ at: [cx, f * FH + h / 2, cz], size: [w, h, d], kind: "outer", floor: f });
+  }
+  for (const r of plan.rooms) if (r.type === "pooja" && r.style?.look === "temple") {
+    if ((drawing.towers ?? []).some(([x, y, , , f]) => f === r.floor + 1 && x > r.x - 0.2 && x < r.x + r.w && y > r.y - 0.2 && y < r.y + r.h)) continue;
+    const foot = drawing.footprints[r.floor], sides = (["S", "N", "E", "W"] as Side[]).filter((s) => foot && Math.abs({ N: foot[1] + foot[3] - r.y - r.h, S: r.y - foot[1], E: foot[0] + foot[2] - r.x - r.w, W: r.x - foot[0] }[s]) < 0.3), s = sides.find((k) => k === road) ?? sides[0];
+    if (!foot || !s) continue;
+    const flat = s === "N" || s === "S", [lo, hi] = flat ? [r.x, r.x + r.w] : [r.y, r.y + r.h], o = drawing.openings.find((q) => q.kind === "window" && q.room === r.id && (flat ? Math.abs(q.rect[1] - (s === "N" ? r.y + r.h : r.y)) < 0.3 && q.rect[2] > q.rect[3] : Math.abs(q.rect[0] - (s === "E" ? r.x + r.w : r.x)) < 0.3 && q.rect[3] > q.rect[2]));
+    const u = o ? (flat ? o.rect[0] + o.rect[2] / 2 : o.rect[1] + o.rect[3] / 2) : (lo + hi) / 2, wide = Math.min(1.9, 2 * Math.min(u - lo, hi - u) + 0.2), free = { N: D - foot[1] - foot[3], S: foot[1], E: W - foot[0] - foot[2], W: foot[0] }[s], post = o ? o.sill + o.height + 0.06 : 2.1;
+    if (wide < 0.8 || free < 0.35 || post > FH - 0.5) continue;
+    const [px, py] = { N: [u, foot[1] + foot[3]], S: [u, foot[1]], E: [foot[0] + foot[2], u], W: [foot[0], u] }[s];
+    const put: Put = (kind, g, a, low, v) => shapes.push({ kind, shape: g.translate(a, low, v).rotateY(FACE[s]).translate(px - W / 2, r.floor * FH, D / 2 - py), floor: r.floor });
+    for (const k of [-1, 1]) put(STONE, turned(COLUMN(post - 0.5, 0.06), 18), k * (wide / 2 - 0.1), 0.5, 0.1), put(RED, block(0.26, 0.5, 0.24, 0.012), k * (wide / 2 - 0.1), 0, 0.1);
+    put(STONE, block(wide, 0.1, 0.24, 0.01), 0, post, 0.12); put(RED, block(wide + 0.08, 0.04, 0.28, 0.008), 0, post + 0.1, 0.14); gopuram(put, wide * 0.95, 0.24, post + 0.14, Math.min(post + 1.5, FH * (plan.floors - r.floor) + 0.9), 4);
+  }
+  return { shapes, blocks };
+}
 
 export function temples(view: View, out: Piece[]): void {
   const { plan, drawing, interior: fit } = view, W = plan.plot.width_m, D = plan.plot.depth_m, FH = drawing.floor_height, H = FH - 0.12;

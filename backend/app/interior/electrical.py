@@ -86,17 +86,20 @@ def _free(space: Space, spots: list[Spot], wall: str, u: int, z: int, half: int 
     return not any(s.solid and (s.wall == wall and s.gap < 100 or s.h > 1700) and max(s.h, BEHIND.get(s.kind, 0)) > z and any(hits(space.rect(wall, u - half, 0, 2 * half, 250), b) for b in s.bodies) for s in spots)
 
 
-def beside_door(space: Space, spots: list[Spot], way) -> tuple[str, int] | None:
-    """The handle side of a door first, 150 mm from the opening, then the nearest free wall."""
+def beside_door(space: Space, spots: list[Spot], way, taken=()) -> tuple[str, int] | None:
+    """The handle side of a door first, 150 mm from the opening, then the nearest free wall. Never on top of another board."""
+    def clear(wall: str, u: int) -> bool:
+        return _free(space, spots, wall, u, BOARD_Z) and not any(w == wall and math.dist(at, space.point(wall, u, 0)) < 230 for w, at in taken)
+
     latch, other = (way.b + 150, way.a - 150) if way.hinge_low else (way.a - 150, way.b + 150)
     for u in (latch, other):
-        if _free(space, spots, way.wall, u, BOARD_Z) and (u == latch or not way.leaf):
+        if clear(way.wall, u) and (u == latch or not way.leaf):
             return way.wall, u
     px, py = space.point(way.wall, latch, 0)
     best = None
     for wall in "NSEW":
         for u in range(150, space.span(wall) - 149, 50):
-            if _free(space, spots, wall, u, BOARD_Z) and not any(hits(space.rect(wall, u - 100, 0, 200, 100), v) for v in space.leaves):
+            if clear(wall, u) and not any(hits(space.rect(wall, u - 100, 0, 200, 100), v) for v in space.leaves):
                 x, y = space.point(wall, u, 0)
                 far = abs(x - px) + abs(y - py)
                 if best is None or far < best[0]:
@@ -145,6 +148,10 @@ class Wiring:
 
     def fill(self, r) -> None:
         sp, spots = self.spaces[r.id], {s.kind: s for s in self.spots[r.id]}
+        if r.style.get("use") == "courtyard":                    # there is no ceiling to hang a lamp from
+            for wall in sorted("NSEW", key=lambda w: -sp.span(w))[:2]:
+                self.on_wall(r.id, "wall_light", "general", wall, sp.span(wall) // 2, 1900)
+            return
         lights = max(1, math.ceil(sp.area / (12 * M2)))
         fans = 0
         if r.type in ("hall", "bedroom", "dining"):
@@ -271,13 +278,11 @@ class Wiring:
             sp = self.spaces[home]
             way = next(w for w in sp.ways if w.id == way.id)
         spots = [s for s in self.spots[home]]
-        taken = [b for b in self.boards if b.at == home]
-        place = beside_door(sp, spots, way)
+        taken = [(b.wall, (b.x, b.y)) for b in self.boards if b.at == home] + [(p.wall, (p.x, p.y)) for p in self.points if p.room == home and p.use == "bedside"]
+        place = beside_door(sp, spots, way, taken) or beside_door(sp, spots, way)
         if place is None:
             return
         wall, u = place
-        while any(b.wall == wall and math.dist((b.x, b.y), sp.point(wall, u, 0)) < 230 for b in taken) and u + 250 < sp.span(wall):
-            u += 250
         self.boards.append(Board(f"board_{r.id}", r.id, home, *sp.point(wall, u, 0), wall))
 
     def count(self) -> None:
@@ -398,6 +403,10 @@ class Wiring:
                     for u in (start + step, start - step):
                         if _free(sp, self.spots[r.id], wall, u, BOARD_Z, 200) and all(math.dist(sp.point(wall, u, 0), (b.x, b.y)) > 320 for b in self.boards if b.at == r.id):
                             return Board(f"panel_{floor}", r.id, r.id, *sp.point(wall, u, 0), wall, "panel")
+                for other in sorted("NSEW", key=lambda w: -sp.span(w)):                       # no space left on that wall
+                    for u in range(200, sp.span(other) - 199, 50):
+                        if _free(sp, self.spots[r.id], other, u, BOARD_Z, 200) and all(math.dist(sp.point(other, u, 0), (b.x, b.y)) > 320 for b in self.boards if b.at == r.id):
+                            return Board(f"panel_{floor}", r.id, r.id, *sp.point(other, u, 0), other, "panel")
                 return Board(f"panel_{floor}", r.id, r.id, *sp.point(wall, start, 0), wall, "panel")
         r = next(r for r in self.plan.rooms if r.floor == floor)
         return Board(f"panel_{floor}", r.id, r.id, *self.spaces[r.id].point("N", 300, 0), "N", "panel")

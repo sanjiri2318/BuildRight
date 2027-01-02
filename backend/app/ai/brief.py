@@ -10,6 +10,7 @@ import zlib
 from dataclasses import dataclass, field
 from ..geometry import yard
 from ..geometry.plot import seen_from
+from ..interior import things
 from ..ops.fittings import LOOKS
 from ..schemas.operations import Operation
 from ..schemas.plan import Plan
@@ -32,6 +33,8 @@ ROOMS = {
     "office": r"(?:home\s*)?office(?:\s*rooms?)?|அலுவலக\S*",
     "servant": r"(?:servant|maid|driver|helper)'?s?\s*rooms?",
     "prayer": r"(?:christian|muslim|islamic|namaz|catholic)\s*prayer\s*(?:rooms?|halls?)?|(?:namaz|salah)\s*rooms?",
+    "courtyard": r"(?:open\s*)?court\s*-?\s*yards?|\bnadu\s*-?\s*mu(?:t|tt|d|dd|dr|tr)[ah]\w*|\bmut+r?am\b|open\s*to\s*sky\s*(?:area|space)?|முற்ற\S*",
+    "shop": r"\bshops?\b(?:\s*(?:rooms?|space|area))?|கடை(?:கள்)?(?=\s|$)\S*",
     "gym": r"gym(?:nasium)?s?(?:\s*rooms?)?|(?:exercise|workout|fitness|yoga)\s*(?:rooms?|areas?)|உடற்பயிற்சி\s*\S*|ஜிம்\S*",
 }
 OLD = {**KIND_WORDS,
@@ -52,6 +55,7 @@ FEATURES = {
     "pool": r"swimming\s*pools?|\bpools?\b|நீச்சல்\s*குள\S*",
     "fountain": r"(?:water\s*)?fountains?|நீரூற்று\S*", "pond": r"(?:lotus|fish|water|koi|lily)?\s*\bponds?\b|(?:தாமரை\s*)?குள(?:ம்|த்|ங்)\S*",
     "swing": r"\bswings?\b|\bjhoola\b|\boonjal\b|\bunjal\b|ஊஞ்ச\S*", "gazebo": r"gazebos?|pavilions?|garden\s*huts?|மண்டப\S*", "bench": r"(?:garden\s*|stone\s*)?bench(?:es)?|பெஞ்ச\S*",
+    "skylight": r"sky\s*-?\s*lights?|roof\s*windows?|ஸ்கைலைட்\S*",
     "well": r"(?<=a )wells?\b(?!\s*(?:design|plan|ventil|lit))|water\s*wells?|(?<=, )wells?\b(?=\s*(?:,|\.|and\b|$))|(?<=and )wells?\b(?=\s*(?:,|\.|in\b|at\b|behind\b|$))|\bkinaru\b|கிணறு\S*|கிணற்\S*", "tulsi": r"(?:tulsi|thulasi|tulasi)(?:\s*(?:madam|maadam|plants?|pots?))?|துளசி\s*(?:மாட\S*|செடி\S*)?",
     "slide": r"(?:kids?\s*|children'?s?\s*)?(?:slides?|play\s*areas?|play\s*grounds?)", "lamp": r"garden\s*(?:lamps?|lights?)|lamp\s*posts?",
     "planter": r"planters?|plant(?:er)?\s*(?:beds?|box\w*)|செடிப்\s*பாத்தி\S*",
@@ -63,12 +67,11 @@ LOOK_WORDS = {
     "modern": r"modern|contemporary|நவீன\S*|மாடர்ன்\S*", "classic": r"classic\w*|colonial|european|roman|palace|royal|luxur\w*|villa", "minimal": r"minimal\w*|simple\s*(?:style|look|design|house|home)|எளிய\S*",
     "tropical": r"tropical|resort|farm\s*house|nature|bali\w*|eco\b",
 }
-NOT_YET = {
-    "lift": r"lifts?|elevators?|லிஃப்ட்\S*", "basement": r"basements?|cellars?|under\s*ground\s*\w*", "solar": r"solar\s*\w*", "borewell": r"bore\s*-?\s*wells?", "bar": r"\b(?:mini\s*)?bar\b(?:\s*counters?)?",
-    "courtyard": r"court\s*yards?|\bnadu\s*-?\s*mu(?:t|tt|d|dd)[ah]\w*|\bmutram\b|முற்ற\S*", "jacuzzi": r"jacuzzi|bath\s*tubs?|sauna", "fireplace": r"fire\s*places?|chimney", "double_height": r"double\s*height\w*|high\s*ceiling", "shop": r"shops?\b|clinic", "helipad": r"heli\s*pad",
-    "aquarium": r"aquariums?|fish\s*tanks?", "waterfall": r"water\s*falls?", "dog": r"(?:dog|pet)\s*(?:house|room|kennel)s?|kennel", "shed": r"(?:cow|goat|cattle)\s*sheds?|\bsheds?\b", "party": r"party\s*(?:area|hall|space|room)s?|barbe\w+|bbq",
-    "skylight": r"sky\s*lights?", "island": r"(?:kitchen\s*)?islands?\b",
+NOT_YET = {                                   # what this way of planning a house has no place for. The answer says why, and what comes closest
+    "basement": r"basements?|cellars?|under\s*ground\s*(?:floor|room|parking|garage)|அடித்தள\S*", "double_height": r"double\s*height\w*|high(?:er)?\s*ceilings?",
+    "helipad": r"heli\s*-?\s*pads?",
 }
+OBJECTS = {k: rf"(?<![a-zA-Z])(?:{t.words})(?![a-zA-Z])" for k, t in things.THINGS.items() if k not in NOT_YET}
 SMALL_NUM = "|".join(NUMBERS)
 FLOORS = {0: r"ground\s*floor|\bkeezh?a\b|\bdown\b(?=\s*(?:with|,|\.|$))|down\s*stairs|down\s*floor|தரை\s*(?:த்)?\s*தள\S*|கீழ்\s*(?:த்)?\s*தள\S*|கீழே", 1: r"(?:first|1st)\s*floor|up\s*stairs|upper\s*floor|top\s*floor|\bmel\s*maadi\w*|\bmaadi(?:la|yil)\b|முதல்\s*(?:மாடி|தள)\S*|மேல்\s*(?:மாடி|தள)\S*|மேலே|மாடியில்",
           2: r"(?:second|2nd)\s*floor|இரண்டாவது\s*(?:மாடி|தள)\S*|இரண்டாம்\s*(?:மாடி|தள)\S*", 3: r"(?:third|3rd)\s*floor|மூன்றாவது\s*(?:மாடி|தள)\S*"}
@@ -77,15 +80,15 @@ PLACES = {
     "left": rf"\bleft\b{HAND}*|(?:idathu|edathu)\s*pakkam|இடது{HAND}?|இடப்பக்க\S*", "right": rf"\bright\b{HAND}*|valathu\s*pakkam|வலது{HAND}?|வலப்பக்க\S*",
     "middle": r"(?:in|at)\s*(?:the\s*)?(?:cent(?:er|re)|middle)(?!\s*of)(?:\s*of\s*(?:the\s*)?(?:house|home))?|centrally",
     "front": rf"(?:in\s*)?(?:the\s*)?front(?!\s*(?:of|door|elevation|wall|gate)){HAND}?(?:\s*of\s*(?:the\s*)?(?:house|home))?|(?:in\s*)?front\s*of\s*(?:the\s*|my\s*)?(?:house|home)|(?:vee?tt?u\w*\s*)?\bmunn?adi\b|near\s*(?:the\s*)?(?:entrance|gate|road)|வீட்டின்\s*முன்\S*|வீட்டுக்கு\s*முன்\S*|முன்\s*(?:பக்க|புற)\S*",
-    "back": rf"(?:in\s*|at\s*)?(?:the\s*)?(?:back|rear){HAND}(?!\s*of\s*(?:that|it|the\s*(?!house|home)))(?:\s*of\s*(?:the\s*)?(?:house|home))?|at\s*the\s*back(?!\s*of|\s*side)|back\s*yard|(?:vee?tt?u\w*\s*)?\bpinn?adi\b|behind\s*(?:the\s*|my\s*)?(?:house|home)|வீட்டின்\s*பின்\S*|வீட்டுக்கு\s*பின்\S*|பின்\s*(?:பக்க|புற)\S*",
+    "back": rf"(?:in\s*|at\s*)?(?:the\s*)?(?:back|rear){HAND}(?!\s*of\s*(?:that|it|the\s*(?!house|home)))(?:\s*of\s*(?:the\s*)?(?:house|home))?|(?:at|in)\s*the\s*(?:back|rear)(?!\s*(?:of|side|to)\b)|back\s*yard|(?:vee?tt?u\w*\s*)?\bpinn?adi\b|behind\s*(?:the\s*|my\s*)?(?:house|home)|வீட்டின்\s*பின்\S*|வீட்டுக்கு\s*பின்\S*|பின்\s*(?:பக்க|புற)\S*",
     "N": r"\bnorth\b|வடக்க\S*", "S": r"\bsouth\b|தெற்க\S*", "E": r"\beast\b|கிழக்க\S*", "W": r"\bwest\b|மேற்க\S*",
 }
 RELATIONS = {
     "between": r"(?:in\s*)?bet(?:ween|wen)", "Tbetween": r"இடையில்|இடையே|நடுவே",
-    "within": r"(?:in|at|on)?\s*(?:the\s*)?(?:middle|cent(?:er|re))\s*of|\binside\s*(?:of\s*)?|\bin(?:to)?\s+(?:the\s+|my\s+|our\s+|an?\s+)?(?:(?:small|big|little|large|nice|lotus|fish|water|lily|koi)\s+){0,2}(?=hall|living|bed|dining|pooja|puja|balcon|sit|verand|garden|lawn|pond|pool)", "Twithin": r"நடுவில்|மத்தியில்|உள்ளே",
+    "within": r"(?:in|at|on)?\s*(?:the\s*)?(?:middle|cent(?:er|re))\s*of|\binside\s*(?:of\s*)?|\bin(?:to)?\s+(?:the\s+|my\s+|our\s+|an?\s+)?(?:(?:small|big|little|large|nice|lotus|fish|water|lily|koi)\s+){0,2}(?=hall|living|bed|dining|pooja|puja|balcon|sit|verand|garden|lawn|pond|pool|master|main\s*b|kitchen|bath|toilet|guest|kids|parents|study|office|library|gym|family|stair|store|utility|court|zqroom|home\s*th|theat|lounge|passage)", "Twithin": r"நடுவில்|மத்தியில்|உள்ளே",
     "behind": r"behind|(?:at\s*|in\s*|on\s*)?(?:the\s*)?back\s*(?:side\s*)?(?:of|to)|after\s*(?=that|the\s*(?:pond|statue|fountain))", "Tbehind": r"பின்னால்|பின்னாடி|பின்னே|பின்(?=\s)",
     "opposite": r"(?:exact(?:ly)?\s*)?(?:opposites?|facing|across)(?:\s*(?:to|from|of))?", "Topposite": r"எதிரே|எதிரில்|எதிராக",
-    "near": r"near(?:\s*(?:to|by))?|besides?|next\s*to|adjacent\s*to|close\s*to|along\s*with|by\s*the\s*side\s*of|in\s*front\s*of", "Tnear": r"அருகில்|அருகே|பக்கத்தில்|பக்கத்துல|முன்னால்",
+    "near": r"near(?:\s*(?:to|by))?|besides?|next\s*to|adjacent\s*to|close\s*to|along\s*with|by\s*the\s*side\s*of|in\s*front\s*of|\b(?:above|over|under|below)\s+(?=the\s|my\s|stair|hall)|\bfor\s+(?=(?:the\s+|my\s+)?(?:hall|kitchen|bed|bath|pooja|master|kids|guest|zqroom))", "Tnear": r"அருகில்|அருகே|பக்கத்தில்|பக்கத்துல|முன்னால்",
 }
 QUALITIES = {
     "bath": r"(?:with\s*)?(?:an?\s*)?(?:attach(?:ed|ing|ment)?|en\s*-?\s*suite|own|private|separate)\s*(?:bath\s*rooms?|baths?|toilets?|wash\s*rooms?|rest\s*rooms?)|\battached\b(?!\s*(?:to|balcon))|en\s*-?\s*suite|(?:இணைந்த|இணைக்கப்பட்ட|அட்டாச்ட்?)\s*(?:குளியல|பாத்ரூம்|கழிவறை)\S*",
@@ -113,7 +116,7 @@ TOKENS = re.compile(("|".join([
     r"(?P<levels>\bg\s*\+\s*[1-3]\b|\bduplex\b|\btriplex\b|\b(?:[1-4]|one|two|three|four|single|double)\s*-?\s*(?:floors?|store?y(?:ed|s)?|stor(?:ies|ied)|levels?)\b|(?:இரண்டு|மூன்று|[2-4])\s*(?:மாடி|தள)\S*)",
     r"(?P<roof>(?:(?:in|on|at|for|to)\s*)?(?:the\s*|my\s*|our\s*)?(?:open\s*)?(?:\bterrace\b|\broof\s*top\b|\broof\b)(?!\s*(?:stair|step))|\bmottai\s*maadi\w*|மொட்டை\s*மாடி\S*)",
     r"(?P<alone>(?:the\s*|its\s*|room\s*)*doors?\b|கதவு\S*)",
-    *_named("N", NOT_YET), *_named("P", PLACES), *_named("R", RELATIONS),
+    r"(?P<Xroom>zqroom\d+)", r"(?P<Xthing>zqthing\d+)", *_named("N", NOT_YET), *_named("F", OBJECTS), *_named("P", PLACES), *_named("R", RELATIONS),
     *_named("Q", {"bath": QUALITIES["bath"], "lshape": QUALITIES["lshape"]}), rf"(?P<want>{WANT})", *_named("F", FEATURES), *_named("K", ROOMS), *_named("K", OLD),
     r"(?P<Qtemple>" + TEMPLE + "|" + QUALITIES["temple"] + ")", *_named("Q", {k: v for k, v in QUALITIES.items() if k not in ("bath", "lshape", "temple")}),
     rf"(?P<same>{SAME})", rf"(?P<count>(?<![\w.])\d(?![\w.]|\s*{UNIT})|(?<![\w\u0b80-\u0bff])(?:{SMALL_NUM})(?![\w\u0b80-\u0bff]))",
@@ -121,15 +124,16 @@ TOKENS = re.compile(("|".join([
 ])).replace(r"\S*", r"[^\s,;.!?]*"), re.I)
 
 NEW = "|".join(f"(?:{w})" for w in [*ROOMS.values(), *(v for k, v in FEATURES.items() if k != "well"), QUALITIES["lshape"], TEMPLE, LOOK_WORDS["traditional"],
-                                    r"\b(?:open)\s*(?:type\s*)?kitchen", r"(?:wide|big|spacious)\s*(?:car\s*)?(?:parking|garage)", r"parking\S*\s*(?:should be\s*)?wide", r"\bwood(?:en)?\s*(?:stair|step)\w*", r"master\s*bed"])
+                                    r"\b(?:open)\s*(?:type\s*)?kitchen", r"(?:guest|kids?|children'?s?|child|parents?'?|son'?s?|daughter'?s?)\s*(?:bed\s*)?rooms?", r"(?:wide|big|spacious)\s*(?:car\s*)?(?:parking|garage)", r"parking\S*\s*(?:should be\s*)?wide", r"\bwood(?:en)?\s*(?:stair|step)\w*", r"\ba\s+well\b(?=\s*(?:$|[,.]|in\b|at\b|behind|near|for\b|with\b|and\b))", r"master\s*bed"])
 SIDED = rf"(?:{PLACES['left']}|{PLACES['right']})"
 BUSY = r"\b(?:bigger|smaller|larger|reduce|increase|remove|delete|swap|exchange|rename|undo|redo|doors?|windows?|hinge\w*|resize|move|shift)\b|\bdon'?t\b|நீக்|வேண்டாம்|பெரிதா|சிறிதா|கதவ|ஜன்னல்|இடம்\s*மாற்|ரத்து"
 AGAIN = r"\b(?:another|different|new|other|next|change\s*(?:the)?|more)\s*(?:house\s*)?(?:designs?|layouts?|plans?|models?|options?|arrangements?|elevations?)\b|\bredesign\b|வேறு\s*(?:ஒரு\s*)?(?:வடிவமைப்பு|டிசைன்|பிளான்|மாடல்)\S*|புதிய\s*(?:வடிவமைப்பு|டிசைன்)\S*"
+VASTU = r"\bvaa?sth?u\b|வாஸ்து"
 ON_ROOF = r"\b(?:in|on|at|for|to|over)\s*(?:the\s*|my\s*|our\s*)?(?:open\s*)?(?:terrace|roof(?:\s*top)?)\b(?!\s*(?:stair|step))|\bmottai\s*maadi\s*(?:la|yil|le)\w*|மொட்டை\s*மாடியி\S*"
 LIFT = r"\b(?:move|shift|take|put|bring)\b|மாற்"
 AFRESH = r"\bstart\s*(?:over|again|fresh)\b|\bnew\s*(?:house|home)\b|\bfrom\s*scratch\b|புதிய\s*வீடு|புதுசா"
 FIT = r"\b(?:king|queen|single|double)\s*-?\s*(?:size\w*)?\s*(?:beds?|cots?)\b(?!\s*rooms?)|\b(?:indian|western)\s*(?:toilets?|closets?|commodes?)|\bsofas?\b|false\s*ceiling|\bsuv\b|\bsedan\b|\bjeep\b|\bhatchback\b|sliding\s*(?:wardrobes?|cupboards?)|\b(?:marble|granite|wooden|athangudi)\s*floor\w*"
-ONE = {"hall", "kitchen", "pooja", "parking", "stair", "garden", "pond", "pool", "dining", "sitout", "gazebo", "fountain", "theatre", "library", "gym", "office", "utility", "store"}
+ONE = {"hall", "kitchen", "pooja", "parking", "stair", "garden", "pond", "pool", "dining", "sitout", "gazebo", "fountain", "theatre", "library", "gym", "office", "utility", "store", "lift", "courtyard", "septic", "sump", "borewell"}
 GROWS = 20                                    # more letters than this between a word and a room mean they do not belong together
 
 
@@ -161,6 +165,12 @@ class Token:
     m: re.Match
 
 
+FILLER = r"(?:big|small|little|large|separate|new|extra|special|nice|simple|private)"
+ROMAN = [(r"samaya[l]*\s*arai", "kitchen"), (r"padukk?ai\s*arai|paduka\s*arai", "bedroom"), (r"(?:pooja|puja|poojai)\s*arai", "pooja room"), (r"kuli(?:yal|kkum)\s*arai|kazhiv\s*arai", "bathroom"),
+         (r"varaverp+u?\s*arai", "hall"), (r"peru?s+[ua](?:aa?g?a?)?\s*(?:pannu\w*|aakku\w*|akku\w*|venum|vendum|sei\w*)?", "make bigger"), (r"chinn?ath?a(?:aga?)?\s*(?:pannu\w*|aakku\w*|akku\w*|sei\w*)", "make smaller"),
+         (r"thottam", "garden"), (r"maram", "tree"), (r"neechal\s*kulam", "swimming pool"), (r"kulam", "pond"), (r"silai", "statue"), (r"maadi\s*padi", "stairs"), (r"jannal", "window"), (r"kadhavu|kathavu", "door")]
+
+
 def tidy(text: str) -> str:
     t = spoken(text)
     t = re.sub(r"\bmaster\s*be(?:d|a)?\s*-?\s*room", "master bedroom", t, flags=re.I)
@@ -170,6 +180,12 @@ def tidy(text: str) -> str:
     if re.search(r"\bterrace\b|\broof", t, re.I):
         t = re.sub(r"(?<!tulsi )(?<!thulasi )(?<!indoor )(?<!potted )\bplants\b(?!\s*(?:pot|bed|box))", "planters", t, flags=re.I)
         t = re.sub(r"(?<!garden )\blamps?\b", "garden lamp", t, flags=re.I)
+    for words, plain in ROMAN:
+        t = re.sub(rf"\b(?:{words})\b", plain, t, flags=re.I)
+    t = re.sub(r"\bflowers?\b(?!\s*(?:beds?|pots?|vases?|shop|garden|wall))", "planter", t, flags=re.I)
+    t = re.sub(rf"\b(an?|one|another|extra)\s+((?:{FILLER}\s+)*)rooms?\s+((?:near|beside|next\s*to)\s+(?:the\s+)?\w+\s+)?for\s+(?:(?:my|our|the|an?|his|her|their|keeping|doing|playing|storing)\s+)*([a-z]+)(?!\s*(?:x|by)\b)(?=\s*(?:$|[,.;]|and\b|in\b|on\b|near\b|with\b|up\s*stairs|down\s*stairs))",
+               lambda m: f"{m[1]} {m[2]}{m[4]} room {m[3] or ''}".rstrip() + " ", t, flags=re.I)
+    t = re.sub(r"\bstorage\s*room", "store room", t, flags=re.I)
     return re.sub(r"\bstatu\b|\bstature\b|\bstatute\b", "statue", t, flags=re.I)
 
 
@@ -177,9 +193,90 @@ def tokens(t: str) -> list[Token]:
     out = []
     for m in TOKENS.finditer(t):
         g = next(k for k, v in m.groupdict().items() if v is not None and k not in ("bhkn", "sw", "sd", "su"))
+        if g[0] == "X":                       # something only the user has a name for
+            out.append(Token("K" if g == "Xroom" else "F", "custom", m.start(), m.end(), m))
+            continue
         plain = g[0] not in "ZNPRFKQ"
         out.append(Token(g if plain else g[0], m[0] if plain else g[1:], m.start(), m.end(), m))
     return out
+
+
+ROOM_END = r"(?:rooms?|studios?|labs?|laborator(?:y|ies)|workshops?|clinics?|nurser(?:y|ies)|sal(?:o|oo)ns?|parlou?rs?|godowns?|cabins?|dens?)"
+PLACE_END = r"(?:halls?|areas?|spaces?|corners?|zones?|lounges?|suites?)"           # only with a word that says what for
+LITTLE = (r"a|an|the|my|our|your|his|her|their|this|that|these|those|it|its|them|me|us|you|we|i|he|she|they|one|two|three|four|five|six|another|other|others|some|any|more|extra|new|separate|each|every|both|all|same|first|second|next|also|"
+          r"big|bigger|small|smaller|large|little|nice|good|beautiful|lovely|great|best|better|huge|tiny|long|short|tall|wide|simple|special|proper|own|personal|private|open|closed|dedicated|full|whole|entire|single|double|attached|common|common|cute|"
+          r"need|want|add|put|make|build|give|keep|place|have|has|with|and|or|for|to|in|on|at|of|as|is|are|be|should|must|will|can|like|please|also|then|so|too|very|just|only|there|here|not|no|from|by|near|into|inside|extra|which|where|what|how|"
+          r"enough|free|empty|blank|living|drawing|bed|bath|wash|rest|store|dining|guest|guests|master|kids?|children'?s?|child'?s?|parents?'?|mother'?s?|father'?s?|mom'?s?|dad'?s?|son'?s?|daughter'?s?|brother'?s?|sister'?s?|servant'?s?|maid'?s?|driver'?s?|"
+          r"ladies|family|entrance|main|front|back|left|right|up|down|upstairs|downstairs|ground|floor|terrace|roof|garden|car|house|home|plot|size|sized|number|total|ordinary|normal|regular|standard|color|colour")
+# words that are not things, and things that other parts of this project know
+VAGUE = (r"look\w*|touch|feel\w*|view|change\w*|way|lot|lots|bit|design\w*|styles?|type|kind|idea|option\w*|budget|place|time|day|life|thing|things|something|anything|everything|nothing|surprise|sense|plan|plans|model|elevation|finish|paint\w*|sure|difference|"
+         r"colou?rs?|walls?|doors?|windows?|gates?|floors?|tiles?|flooring|ceilings?|roof\w*|railings?|stairs?|steps?|switch\w*|sockets?|plugs?|points?|lights?|lighting|bulbs?|fans?|ac|a\.c|air|wiring|pipes?|plumbing|taps?|geysers?|heaters?|water|power|"
+         r"current|electricity|cupboards?|wardrobes?|almirahs?|shelves|beds?|cots?|sofas?|tables?|desks?|tv|television|fridges?|refrigerators?|stoves?|sinks?|counters?|cabinets?|basins?|toilets?|closets?|commodes?|showers?|washing|machines?|bhk|sq|sqft|feet|foot|ft|"
+         r"met(?:er|re)s?|cm|inch\w*|pillars?|columns?|beams?|slabs?|cars?|parking|vastu|vasthu|money|cost|people|persons?|members?|granite|marble|wood|wooden|glass|steel|stone|suv|sedan|jeep|hatchback|king|queen|western|indian|english|tamil|"
+         r"dogs?|cats?|pets?|bab(?:y|ies)|child(?:ren)?|kids?|sons?|daughters?|wife|husband|mother|father|parents?|grand\w+|famil(?:y|ies)|guests?|friends?|maids?|drivers?|servants?|cooks?|tenants?|neighbou?rs?|"
+         r"undo|redo|help|space|spaces|area|areas|side|sides|corner|middle|center|centre|north|south|east|west|facing|privacy|ventilation|light|sunlight|breeze|greenery|attach\w*|happy|happily|living|safe|modern|traditional|classic|minimal|luxury|luxurious")
+FILL = re.compile(rf"(?:{LITTLE})", re.I)
+
+
+def unnamed(t: str, want_all: bool) -> tuple[str, dict[str, str]]:
+    """Gives a token to rooms and things this project has no word for, so that they can be planned under the name the user gave them."""
+    names: dict[str, str] = {}
+
+    def token(kind: str, name: str) -> str:
+        name = re.sub(r"\s+", " ", name).strip(" .,'\"-")[:40]
+        got = next((k for k, v in names.items() if v.lower() == name.lower()), None)
+        if got is None:
+            got = f"zq{kind}{len(names) + 1}"
+            names[got] = name[:1].upper() + name[1:]
+        return got
+
+    def room(m: re.Match) -> str:
+        words = m["before"].split()
+        keep: list[str] = []
+        for w in reversed(words):             # back to the first word that is not part of the name
+            if FILL.fullmatch(w) or re.fullmatch(r"\d.*", w):
+                break
+            keep.insert(0, w)
+        end = m["end"]
+        alone = re.fullmatch(r"clinics?|nurser(?:y|ies)|sal(?:o|oo)ns?|parlou?rs?|workshops?|laborator(?:y|ies)|studios?|godowns?", end, re.I)
+        name = " ".join([*keep, end])
+        if not keep and not alone or re.fullmatch(r"(?:rooms?)", name, re.I) or any(k.kind in "KFN" and k.end - k.start >= len(name) - 1 for k in tokens(name)):
+            return m[0]
+        if re.fullmatch(PLACE_END, end, re.I) and not any(re.search(w, " ".join(keep), re.I) for w, _ in things.THEMES):
+            return m[0]
+        return " ".join([*words[:len(words) - len(keep)], token("room", name)])
+    t = re.sub(rf"\b((?:add|need|want|build|make|give|create)\b(?:\s+(?:me|us|to\s+have))*\s+(?:an?|one|another|one\s+more|extra)\s+(?:{FILLER}\s+)*)(?:empty\s+|free\s+|spare\s+)?room\b(?!\s*for\b)", lambda m: m[1] + token("room", "Extra room"), t, flags=re.I)
+    t = re.sub(rf"(?P<before>(?:[a-zA-Z][\w'-]*\s+){{0,3}})\b(?P<end>{ROOM_END}|{PLACE_END})\b(?!\s*(?:\d|floor))", room, t, flags=re.I)
+    if want_all:
+        ask = r"\b(?:add|put|place|keep|install|build|include|provide|fix|fit|need|want|make|give|have|like)\b(?:\s+(?:me|us|to\s+(?:have|add|put|keep|build|see)|also|up|in))*\s+"
+        spots = [(m.end(), re.match(r"(?:add|put|place|install|build|include|fix|fit|need|want|keep|provide)", m[0], re.I) is not None) for m in re.finditer(ask, t, re.I)]
+        spots += [(m.end(), False) for m in re.finditer(r"(?:\band\b|\bwith\b|\balso\b|,|&|\bplus\b)\s*(?=(?:an?|one|two|three|some|\d)\s)", re.sub(r"[^\x00-\x7f]", "x", t), re.I)] if spots or re.search(r"\bbhk\b|\d\s*bhk|\bhouse\b|\bhome\b|\bvilla\b|\bduplex\b|bed\s*rooms?\b|\bhall\b", t, re.I) else []
+        swap = []
+        for at, plain in spots:
+            m = re.match(r"(?P<det>(?:an?|one|two|three|four|some|another|\d)\s+)?(?P<words>(?:[a-zA-Z][a-zA-Z'-]*)(?:\s+[a-zA-Z][a-zA-Z'-]*){0,5})", t[at:], re.I)
+            if not m or not (m["det"] or plain):
+                continue
+            words, pos = [], at + m.start("words")
+            for w in re.finditer(r"[a-zA-Z][a-zA-Z'-]*", m["words"]):
+                if FILL.fullmatch(w[0]):
+                    if words or not re.fullmatch(r"big|bigger|small|large|little|nice|good|beautiful|lovely|huge|tiny|long|short|tall|wide|simple|special|cute|new|extra|separate|more", w[0], re.I):
+                        break
+                    continue
+                words.append((w[0], pos + w.start(), pos + w.end()))
+                if len(words) == 3:
+                    break
+            if not words or any(re.fullmatch(VAGUE, w, re.I) for i, (w, *_) in enumerate(words) if not (i and re.fullmatch("machines?", w, re.I) and not re.match("wash", words[i - 1][0], re.I))) or "zq" in t[words[0][1]:words[-1][2]]:
+                continue
+            a, b = words[0][1], words[-1][2]
+            if any(k.kind in "KFNRPZ" or k.kind in ("bhk", "roof", "levels") or k.kind == "Q" and len(words) == 1 for k in tokens(t) if k.start < b and k.end > a) or fittings.item(t[a:b]) or any(a < q and p < b for p, q, _ in swap):
+                continue
+            swap.append((a, b, t[a:b]))
+        for a, b, name in sorted(swap, reverse=True):
+            t = t[:a] + token("thing", re.sub(r"(?<=[a-z]{3})s$", "", name)) + t[b:]
+        for m in reversed(list(re.finditer(r"(?:(?<=\s)|^)(?:ஒரு|ஒன்று)\s+([\u0b80-\u0bff]+(?:\s+[\u0b80-\u0bff]+)?)\s+(?=வேண்டும்|வேணும்|வைக்க|வை\b|சேர்)", t))):
+            if not re.match(r"(?:மாடி|தளம|அறை|வீடு|கதவ|ஜன்னல|பெரிய|சின்ன|நல்ல)", m[1]) and not any(k.kind in "KFNRPZ" or k.kind in ("bhk", "roof", "levels") for k in tokens(m[1])) and not fittings.item(m[1]) and not fittings.choice(m[1]):
+                t = t[:m.start(1)] + token("room" if re.search(r"அறை|ரூம்", m[1]) else "thing", m[1]) + t[m.end(1):]
+    return t, names
 
 
 def number(w: str) -> int:
@@ -188,7 +285,9 @@ def number(w: str) -> int:
 
 
 class Reader:
-    def __init__(self, text: str, plan: Plan, selected: str | None, lang: str, fresh: bool):
+    def __init__(self, text: str, plan: Plan, selected: str | None, lang: str, fresh: bool, names: dict[str, str] | None = None):
+        self.names = names or {}
+        self.filled: list[tuple[str, str]] = []                # rooms with a name of their own, and what belongs in them
         self.t, self.plan, self.lang, self.selected, self.fresh = text, plan, lang, selected, fresh
         self.items: list[Item] = []
         self.bhk: int | None = None
@@ -202,9 +301,9 @@ class Reader:
         if not fresh:
             for r in plan.rooms:
                 if not r.auto and not r.attached_to:
-                    self.items.append(Item(r.style.get("use") or r.type, True, floor=r.floor, known=r.id, ids=[r.id]))
+                    self.items.append(Item(r.style.get("use") or r.type, True, floor=r.floor, known=r.id, ids=[r.id], style=r.label or "" if r.style.get("use") == "custom" else ""))
             for f in plan.features:
-                self.items.append(Item(f.kind, False, style=f.style, known=f.id, ids=[f.id], roof=f.roof))
+                self.items.append(Item(f.kind, False, style=f.label or f.style, known=f.id, ids=[f.id], roof=f.roof))
             if plan.garden:
                 self.items.append(Item("garden", False, known="garden", ids=["garden"]))
 
@@ -409,7 +508,9 @@ class Reader:
             self.plot = k
         elif nxt and nxt.kind == "K" and nxt.start - k.end < 8:
             self.next_size = (w, d, unit)
-        elif now and now.room:
+        elif nxt and nxt.kind == "F" and nxt.start - k.end < 8:
+            self.next_size = (w, d, unit)
+        elif now:
             now.size = (w, d, unit)
 
     next_size = None
@@ -434,7 +535,7 @@ class Reader:
 
     def thing(self, kind: str, room: bool, style: str = "", another: bool = False) -> Item:
         """What was already named, or something new."""
-        got = next((x for x in reversed(self.items) if x.kind == kind and (not style or x.style in ("", style))), None)
+        got = next((x for x in reversed(self.items) if x.kind == kind and (not style or x.style in ("", style) or kind == "custom" and x.style.lower() == style.lower())), None)
         got = None if another else got
         if got and got.known and got.roof and not room and (green := next((x for x in self.items if x.kind == kind and not x.roof and x.style == got.style), None)):
             got = green
@@ -447,10 +548,28 @@ class Reader:
         self.items.append(x)
         return x
 
+    def known(self, k: Token) -> Item | None:
+        """The room of the plan that a word such as "bedroom 2", "the hall" or "master bathroom" means."""
+        same = [x for x in self.items if x.known and x.room and x.kind == k.value and (k.value != "custom" or x.style.lower() == self._style(k).lower())]
+        if not same:
+            return None
+        if n := re.match(r"\s*(\d)(?![\d.]|\s*(?:x|by|ft|feet|m\b))", self.t[k.end:]):
+            return next((x for x in same if x.known.endswith(f"_{n[1]}")), same[0])
+        if self.selected and (got := next((x for x in same if x.known == self.selected), None)):
+            return got
+        rooms = {r.id: r for r in self.plan.rooms}
+        if re.search(r"master|main|attached", self.t[max(0, k.start - 10):k.end], re.I):
+            own = {r.attached_to: r.id for r in self.plan.rooms if r.type == "bathroom" and r.attached_to}
+            if k.value == "bedroom":
+                return max(same, key=lambda x: (x.known in own, rooms[x.known].w * rooms[x.known].h))
+        return same[0]
+
     def _clause(self, _: int) -> int:
         return getattr(self, "at", 0)
 
     def _style(self, k: Token) -> str:
+        if k.value == "custom":
+            return self.names.get(k.m[0], k.m[0])
         return next((s for s, w in STATUES.items() if re.search(w, k.m[0], re.I)), "figure") if k.value == "statue" else ""
 
     def _quality(self, x: Item, q: str) -> Item:
@@ -462,11 +581,14 @@ class Reader:
     def _noun(self, k: Token, i: int, now, wait, floor, count, again) -> Item:
         kind, room = k.value, k.kind == "K"
         self.at = sum(x.kind in ("want", "stop", "taend") for x in self.ts[:i])
+        if room and not self.fresh and not again and (re.match(r"\s*\d(?![\d.]|\s*(?:x|by|ft|feet|m\b))", self.t[k.end:]) or re.search(r"\b(?:the|my|our|this|to|for)\s*(?:master\s*)?$", self.t[:k.start], re.I)) and (got := self.known(k)):
+            return got
         bed = now if now and now.kind == "bedroom" else self._last("bedroom")
         # a balcony, bathroom or dressing corner of the bedrooms just named
         if kind in ("balcony", "dressing", "bathroom") and bed and not again:
             back = [x for x in self.ts[max(0, i - 4):i] if x.kind in ("same", "and", "count", "stop", "want", "K")]
             its = any(x.kind == "same" for x in back) or back and back[-1].kind == "and" and re.fullmatch("with|உடன்", self.t[back[-1].start:back[-1].end], re.I) and now is bed
+            its = its or now is bed and i > 1 and self.ts[i - 1].kind == "and" and (self.ts[i - 2].kind == "Q" and self.ts[i - 2].value == "bath" or self.ts[i - 2].kind == "K" and bed.links.get("sub"))
             many = any(x.kind == "same" and re.match("each|every|all|both|ஒவ்|இர", x.value, re.I) for x in back)
             if kind == "bathroom" and count is None and its and (bed.count == 1 or many) or kind != "bathroom" and (its or kind == "dressing"):
                 bed.has.add({"bathroom": "bath", "dressing": "lshape"}.get(kind, kind))
@@ -491,6 +613,7 @@ class Reader:
                 self._quality(x, "master")
         else:
             x = self.thing(kind, room, self._style(k), again and not room and kind != "garden")
+            x.floor = x.floor if room or floor is None or x.known else floor
             if count and room and (kind not in ONE):
                 x.count = count
             elif count and kind == "parking" and count > 1:
@@ -519,7 +642,7 @@ class Reader:
         name, back = k.value.removeprefix("T"), k.value.startswith("T")
         if back:                              # in Tamil the things come first
             named = [x for x in ts[max(0, i - 4):i] if x.kind in "KF"][-(2 if name == "between" else 1):]
-            anchors, j = [self.thing(x.value, x.kind == "K", self._style(x)) for x in named], i + 1
+            anchors, j = [x.kind == "K" and not self.fresh and self.known(x) or self.thing(x.value, x.kind == "K", self._style(x)) for x in named], i + 1
             ahead = any(x.kind in "KF" for x in ts[j:j + 4] if x.kind != "stop")
         else:
             anchors, j = [], i + 1
@@ -530,7 +653,7 @@ class Reader:
             while j < len(ts) and len(anchors) < (2 if name == "between" else 1):
                 x = ts[j]
                 if x.kind in "KF" and x.start - k.end < 40:
-                    anchors.append(self.thing(x.value, x.kind == "K", self._style(x)) if x.value != "bedroom" else self._last("bedroom") or self.beds())
+                    anchors.append(x.kind == "K" and not self.fresh and self.known(x) or (self.thing(x.value, x.kind == "K", self._style(x)) if x.value != "bedroom" else self._last("bedroom") or self.beds()))
                 elif x.kind == "same" and now and re.match("that|it|this", x.value, re.I):
                     anchors.append(now)
                 elif x.kind not in ("and", "count", "Q") or not anchors and x.kind == "Q" and x.value == "bath":
@@ -564,7 +687,7 @@ class Reader:
         for x in [x for x in self.items if x.roof and not x.known]:
             if x.kind in ("plant", "tree"):
                 x.kind = "planter"
-            elif x.kind not in yard.ROOF:
+            elif x.kind not in yard.ROOF and x.kind != "custom":
                 self.items.remove(x)
                 self.notes.append(say("not_on_roof", self.lang, what=say_thing(x.kind, self.lang)))
         for i in self.moved:
@@ -573,14 +696,15 @@ class Reader:
         top = max([x.floor or 0 for x in self.items] + [0])
         stairs = any(x.kind == "stair" for x in self.items if x.room)
         have = self.plan.floors if not self.fresh else 1
-        floors = max(self.levels or 1, top + 1, 2 if stairs and self.fresh else 1, self.plan.floors if self.levels is None else 1)
+        raised = any(x.kind == "lift" for x in self.items)
+        floors = max(self.levels or 1, top + 1, 2 if (stairs or raised) and self.fresh and self.levels is None else 1, self.plan.floors if self.levels is None else 1)
         beds = sum(g.count or 1 for g in groups)
         if self.fresh and self.levels is None and floors == 1 and (beds > 4 or any(x.kind == "balcony" and x.room or "balcony" in x.has for x in self.items)):
             floors = 2                        # a balcony, or many bedrooms
         if floors != self.plan.floors and (floors > have or self.levels) or self.fresh and floors == self.levels == 1:
             op("set_floors", floors=floors)
         self.floors = floors
-        if self.fresh and re.search(r"\bvaa?sth?u\b|வாஸ்து", self.t, re.I):
+        if self.fresh and re.search(VASTU, self.t, re.I):
             self._vastu(groups)
         if any(x.kind == "garden" for x in new):
             op("set_garden", on=True)
@@ -589,11 +713,19 @@ class Reader:
         else:
             self._more(op, groups)
         self._features(op)
-        if any(x.roof and x.kind in ("fountain", "pond", "planter") for x in self.items if not x.known):
+        added = [x for x in self.items if not x.known]
+        if any(x.roof and (x.kind in ("fountain", "pond", "planter") or x.kind in things.THINGS and things.THINGS[x.kind].heavy) for x in added):
             self.notes.append(say("roof_load", self.lang))
+        if any(x.kind == "custom" and not x.room for x in added):
+            plain = [x.style for x in added if x.kind == "custom" and not x.room]
+            self.notes.append(say("own_thing" if all(x.size for x in added if x.kind == "custom" and not x.room) else "own_thing_size", self.lang, what=", ".join(dict.fromkeys(plain))))
+        if any(x.kind == "shop" for x in added):
+            self.notes.append(say("shop_rule", self.lang))
+        if any(x.kind in ("borewell", "septic", "sump", "rainpit", "solar", "lift") for x in added):
+            self.notes.append(say("maker_size", self.lang))
         self._looks(op)
         for word in dict.fromkeys(self.unknown):
-            self.notes.append(say("not_drawn_yet", self.lang, what=say_thing(word, self.lang)))
+            self.notes.append(say(f"no_{word}", self.lang))
         if self.up_room:
             self.notes.append(say("room_on_roof", self.lang))
         if not ops and not self.notes:
@@ -659,7 +791,7 @@ class Reader:
 
     def _room(self, op, kind: str, floor: int | None, x: Item | None = None, **p) -> str:
         x = x or Item(kind, True)
-        type_ = {**{k: "passage" for k in ("balcony", "dressing", "store", "utility", "sitout")}, "study": "bedroom", "library": "bedroom", "office": "bedroom", "gym": "bedroom", "theatre": "hall", "servant": "bedroom", "prayer": "pooja"}.get(kind, kind)
+        type_ = {**{k: "passage" for k in ("balcony", "dressing", "store", "utility", "sitout")}, "study": "bedroom", "library": "bedroom", "office": "bedroom", "gym": "bedroom", "theatre": "hall", "servant": "bedroom", "prayer": "pooja", "courtyard": "passage", "shop": "hall", "custom": "bedroom"}.get(kind, kind)
         n = 1
         while f"{type_}_{n}" in self.taken:
             n += 1
@@ -668,7 +800,9 @@ class Reader:
         near = (x.links.get("near") or x.links.get("opposite") or [None])[0]
         beside = near.ids[0] if near and near.room and near.ids and near is not x else None
         size = {"w": x.size[0], "h": x.size[1], "unit": x.size[2]} if x.size else {}
-        op("add_room", type=kind, floor=floor or None, side=x.side, beside=beside, **size, big="wide" in x.has and kind != "parking", **p)
+        op("add_room", type=kind, floor=floor or None, side=x.side, beside=beside, **size, big="wide" in x.has and kind != "parking", label=x.style if kind == "custom" else None, **p)
+        if kind in ("custom", "shop"):
+            self.filled += [(rid, t) for t in things.themed(x.style if kind == "custom" else "shop")]
         x.ids.append(rid)
         return rid
 
@@ -778,12 +912,24 @@ class Reader:
     def _features(self, op) -> None:
         kinds = {f.id for f in self.plan.features} if not self.fresh else set()
         green = any(x.kind == "garden" for x in self.items)
+        open_air = re.search(r"\bout\s*-?\s*(?:side|doors?)\b|\bopen\s*air\b|வெளியே|வெளியில்", self.t, re.I)
+        indoors = re.search(r"\bin\s*-?\s*(?:side|doors?)\b(?:\s*(?:the\s*)?(?:house|home))?|வீட்டுக்குள்|உள்ளே", self.t, re.I)
 
         def outdoors(x: Item, deep: int = 0) -> bool:
             if x.roof:
                 return True
-            linked = [y for k in ("within", "behind", "near", "front") for y in x.links.get(k, ()) if isinstance(y, Item)]
-            if x.kind in ("plant",) or x.links.get("between") or x.kind in ("statue", "swing", "fountain") and any(y.room and y.kind not in ("sitout", "parking", "balcony") for y in linked):
+            linked = [y for k in ("within", "behind", "near", "front", "opposite") for y in x.links.get(k, ()) if isinstance(y, Item)]
+            rooms = [y for y in linked if y.room and y.kind not in ("sitout", "parking", "balcony", "courtyard")]
+            if x.kind in things.THINGS or x.kind == "custom":
+                where = things.THINGS[x.kind].where if x.kind in things.THINGS else "io"
+                if "o" not in where or "i" not in where:
+                    return "i" not in where
+                if x.links.get("between") or rooms:
+                    return False
+                if x.side in ("front", "back") or any(not y.room and (y.kind == "garden" or deep > 3 or outdoors(y, deep + 1)) for y in linked) or any(y.room for y in linked) or open_air:
+                    return True
+                return where[0] == "o" and not indoors and not x.floor
+            if x.kind in ("plant",) or x.links.get("between") or x.kind in ("statue", "swing", "fountain") and rooms:
                 return False
             if x.kind in ("statue", "swing", "fountain"):
                 return bool(x.side in ("front", "back") or any(not y.room and (y.kind == "garden" or deep > 3 or outdoors(y, deep + 1)) for y in linked) or green or x.kind == "swing" or x.kind == "fountain" and not x.floor)
@@ -793,25 +939,60 @@ class Reader:
 
         def deep(x: Item, seen: int = 0) -> int:
             return max([1 + deep(y, seen + 1) for k in ("within", "behind", "near", "front") for y in x.links.get(k, ()) if id(y) in mine and y is not x and seen < 5] + [0])
+
+        def named(kind: str) -> str:
+            n = 1
+            while f"{kind}_{n}" in kinds:
+                n += 1
+            kinds.add(f"{kind}_{n}")
+            return f"{kind}_{n}"
         todo.sort(key=deep)                   # what others refer to comes first
         for x in todo:
+            if x.kind in things.THINGS and things.THINGS[x.kind].where[0] == "r" and not x.side and not x.links.get("near"):
+                x.roof = True                 # solar panels and the water tank
+            if x.kind == "lift" and self.floors < 2:
+                self.notes.append(say("lift_up", self.lang))
+                continue
             out = outdoors(x)
-            for _ in range(min(x.count or 1, 4)):
-                n = 1
-                while f"{x.kind}_{n}" in kinds:
-                    n += 1
-                kinds.add(f"{x.kind}_{n}")
+            size = {"w": x.size[0], "d": x.size[1], "unit": x.size[2]} if x.size else {}
+            if tall := re.search(rf"{NUM}\s*(?P<u>{UNIT})\s*(?:tall|high|height)", self.t, re.I) if len(todo) == 1 else None:
+                high = float(tall[1])
+                size = {**size, "h": high, "unit": size.get("unit") or ("m" if re.match("m|மீ", tall["u"], re.I) else "ft")}
+            for _ in range(min(x.count or 1, 6)):
+                fid = named(x.kind)
                 link = {k: x.links[k][0].ids[0] for k in ("behind", "within", "near") if x.links.get(k) and x.links[k][0].ids and x.links[k][0].kind != "garden"}
-                if not out:
+                if x.kind == "lift":
+                    link = {}
+                elif not out:
                     inside = x.links.get("within") or x.links.get("near") or x.links.get("behind") or x.links.get("opposite")
+                    here = self._upstairs(x) if x.floor is not None and not inside else None
                     if x.links.get("between"):
                         link = {"between": [y.ids[0] for y in x.links["between"] if y.ids]}
                     elif inside and inside[0].ids and inside[0].room:
-                        link = {"room": inside[0].ids[0]} if x.links.get("within") and inside[0].kind in ("hall", "bedroom", "dining", "pooja") else {"near": inside[0].ids[0]}
+                        own = x.links.get("within") and (x.kind in things.THINGS or x.kind == "custom" or inside[0].kind in ("hall", "bedroom", "dining", "pooja"))
+                        link = {"room": inside[0].ids[0]} if own else {"near": inside[0].ids[0]}
                     else:
-                        link = {}
-                op("add_feature", kind=x.kind, style=x.style, inside=not out, roof=x.roof, side=x.side if out else None, **link)
-                x.ids.append(f"{x.kind}_{n}")
+                        lounge = next((r.id for r in self.plan.rooms if r.style.get("use") == "lounge"), None) if not self.fresh and re.search(r"\blounge\b|\bfamily\s*(?:room|area)", self.t, re.I) else None
+                        its = next((rid for rid, kind in self.filled if kind == x.kind), None)       # the piano goes to the music room
+                        link = {"room": here or its or lounge} if here or its or lounge else {}
+                elif link.get("within") and any(y.room for y in x.links["within"]):
+                    link["near"] = link.pop("within")                        # in the courtyard, on the balcony
+                own = x.kind == "custom"
+                op("add_feature", kind=x.kind, style="" if own else x.style, label=x.style if own else None, inside=not out, roof=x.roof, side=x.side if out else None, **link, **size)
+                x.ids.append(fid)
+        for rid, kind in self.filled:         # what makes a music room a music room
+            if kind in things.INSIDE and not any(x.kind == kind and not x.room for x in todo):          # "a music room with a piano" has one
+                named(kind)
+                op("add_feature", kind=kind, inside=True, room=rid)
+
+    def _upstairs(self, x: Item) -> str | None:
+        """A room for a thing that the user wants on a certain floor."""
+        kinds = things.THINGS[x.kind].rooms if x.kind in things.THINGS else ("hall", "bedroom")
+        if self.fresh:
+            got = [(y.kind, y.ids[0]) for y in self.items if y.room and y.ids and (y.floor or 0) == x.floor]
+        else:
+            got = [(r.type, r.id) for r in self.plan.rooms if r.floor == x.floor and not r.style.get("use")]
+        return next((i for k in (kinds or ("hall", "bedroom")) for kind, i in got if kind == k), None)
 
     def _looks(self, op) -> None:
         look = next((k for k, w in LOOK_WORDS.items() if re.search(w, self.t, re.I)), None)
@@ -838,24 +1019,39 @@ def look_for(text: str) -> str:
 
 def say_thing(word: str, lang: str) -> str:
     from .explainer import text
+    if t := things.THINGS.get(word):
+        return t.ta if lang == "ta" else t.en
     return text(lang)["things"].get(word) or kind_name(word, lang)
 
 
-def wants(text: str, plan: Plan) -> str | None:
-    """Whether a message is for this reader: "house" for a whole new house, "more" for wishes for the one in the plan, "design" for another design."""
+ANY_NEW = "|".join([*NOT_YET.values(), *OBJECTS.values()])
+HERE = (r"\b(?:in|into|inside|of|for|from|at|to|near|beside|behind|on|the|my|our|this)\s+(?:the\s+|my\s+|our\s+|each\s+|every\s+|all\s+(?:the\s+)?|a\s+)?(?:\w+\s+)?(?:" + "|".join([OLD["bedroom"], OLD["bathroom"], OLD["hall"], OLD["kitchen"], OLD["dining"], OLD["pooja"],
+        OLD["stair"], OLD["parking"], ROOMS["balcony"]]) + r")(?:\s*\d)?")
+
+
+def wants(text: str, plan: Plan, named: bool = False) -> str | None:
+    """Whether a message is for this reader: "house" for a whole new house, "more" for wishes for the one in the plan, "design" for another design.
+    named: it has rooms or things that only the user has a name for."""
     t = tidy(text)
     if plan.rooms and re.search(AGAIN, t, re.I) and len(t) < 90:
         return "design"
-    new = re.search(NEW, t, re.I) or re.search(SIDED, t, re.I) and re.search("|".join(OLD.values()), t, re.I) and not re.search(r"\bdoor|\bwindow|கதவ|ஜன்னல்|\bwall\b|\bbed\b(?!\s*room)|sofa|cupboard|\btv\b|toilet", t, re.I)
+    if plan.rooms and not re.search(AFRESH + r"|\d\s*-?\s*bhk", t, re.I):
+        mine = bool(named or re.search(ANY_NEW, t, re.I))
+        left = re.sub(HERE, " ", t, flags=re.I)                    # "in the master bedroom" says where, it is not a new room
+        if fittings.choice(t) and not mine and not re.search("|".join(v for k, v in FEATURES.items() if k != "well"), t, re.I):
+            return None
+        if mine and not re.search(fittings.TAKE, t, re.I) and not re.search(BUSY, t, re.I):
+            return "more"
+    else:
+        left, mine = t, named
+    new = re.search(NEW, left, re.I) or re.search(SIDED, t, re.I) and re.search("|".join(OLD.values()), t, re.I) and not re.search(r"\bdoor|\bwindow|கதவ|ஜன்னல்|\bwall\b|\bbed\b(?!\s*room)|sofa|cupboard|\btv\b|toilet", t, re.I)
     if not plan.rooms:
-        beyond = re.search("|".join([*NOT_YET.values(), FEATURES["well"], r"family|\bfirst\s*floor|\bup\s*stairs|\bevery\b|\beach\b|(?:no|only)\s*(?:first|ground)\s*floor|\bvaa?sth?u\b|guest\s*room|\brendu\b|\bvenum\b|vendum\b"]), t, re.I)
+        beyond = mine or re.search("|".join([ANY_NEW, FEATURES["well"], r"family|\bfirst\s*floor|\bup\s*stairs|\bevery\b|\beach\b|(?:no|only)\s*(?:first|ground)\s*floor|\bvaa?sth?u\b|guest\s*room|\brendu\b|\bvenum\b|vendum\b"]), t, re.I)
         plain = re.search(r"\b(?:house|home|villa|bungalow|veedu)\b|வீடு", t, re.I) and not re.search("|".join(OLD.values()) + r"|bhk|\d", t, re.I)
-        return "house" if new or beyond and re.search("|".join(OLD.values()) + r"|bhk|house|home|veedu|family|வீடு", t, re.I) or plain or len(t) > 160 and re.search(r"bhk|" + KIND_WORDS["bedroom"], t, re.I) else None
+        return "house" if new or beyond and re.search("|".join(OLD.values()) + r"|bhk|house|home|veedu|family|வீடு|zqroom", t, re.I) or plain or len(t) > 160 and re.search(r"bhk|" + KIND_WORDS["bedroom"], t, re.I) else None
     if re.search(AFRESH, t, re.I) or re.search(r"\d\s*-?\s*bhk", t, re.I) and (new or len(t) > 100):
         return "house"
-    if not new and re.search("|".join(NOT_YET.values()), t, re.I) and re.search(WANT, t, re.I) and not re.search(BUSY, t, re.I):
-        return "more"                          # it says what it cannot draw
-    if re.search(LIFT, t, re.I) and re.search(ON_ROOF, t, re.I) and new and not re.search(r"நீக்|வேண்டாம்|\b(?:remove|delete)\b", t, re.I):
+    if re.search(LIFT, t, re.I) and re.search(ON_ROOF, t, re.I) and (new or mine) and not re.search(r"நீக்|வேண்டாம்|\b(?:remove|delete)\b", t, re.I):
         return "more"
     if re.search(ON_ROOF, t, re.I) and re.search("|".join([*OLD.values(), *ROOMS.values(), r"\brooms?\b|அறை"]), t, re.I) and re.search(WANT, t, re.I) and not re.search(BUSY + "|" + KIND_WORDS["stair"], t, re.I):
         return "more"
@@ -869,7 +1065,8 @@ def taken_away(text: str, plan: Plan) -> list[Operation]:
     t = tidy(text)
     if not plan.rooms or not re.search(fittings.TAKE, t, re.I):
         return []
-    out, high = [], bool(re.search(ON_ROOF + r"|\bterrace\b|\broof", t, re.I))
+    out = [f.id for f in plan.features if f.label and re.search(rf"(?<!\\w){re.escape(f.label)}", t, re.I)]
+    high = bool(re.search(ON_ROOF + r"|\bterrace\b|\broof", t, re.I))
     for k in tokens(t):
         if k.kind == "F" and high and (up := [f.id for f in plan.features if f.roof and f.kind == ("planter" if k.value in ("garden", "plant") else k.value)]):
             out += up
@@ -881,11 +1078,12 @@ def taken_away(text: str, plan: Plan) -> list[Operation]:
         n = re.search(rf"(?:{KIND_WORDS['bedroom']})\s*(\d)", t, re.I)
         ops += [Operation(op="change_room", params={"target": r.attached_to, "balcony": "none"}) for r in plan.rooms
                 if r.style.get("use") == "balcony" and r.attached_to and (not n or r.attached_to == f"bedroom_{n[1]}")]
+        ops += [Operation(op="remove_room", params={"target": r.id}) for r in plan.rooms if r.style.get("use") == "balcony" and not r.attached_to and not n]
     return ops
 
 
-def read(text: str, plan: Plan, selected: str | None, lang: str, fresh: bool) -> list[Operation]:
-    r = Reader(tidy(text), plan, selected, lang, fresh)
+def read(text: str, plan: Plan, selected: str | None, lang: str, fresh: bool, names: dict[str, str] | None = None) -> list[Operation]:
+    r = Reader(tidy(text), plan, selected, lang, fresh, names)
     r.read()
     ops = r.operations()
     if fresh and r.notes_beds:

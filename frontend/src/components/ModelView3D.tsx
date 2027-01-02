@@ -5,7 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Room, Side, View } from "../api/types";
 import { roomName, useT } from "../i18n";
 import { useStore } from "../store/planStore";
-import { buildScene, stairwell, type Box } from "../three/buildScene";
+import { buildScene, isCourtyard, stairwell, type Box } from "../three/buildScene";
 import { buildExterior, GROUND } from "../three/exterior";
 import { wallFaces } from "../three/finishes";
 import { setStorey } from "../three/materials";
@@ -83,9 +83,10 @@ function Standing({ room, view, floorHeight }: { room: Room; view: View; floorHe
   const { camera, gl, invalidate } = useThree(), lighter = useLighter(), { width_m: W, depth_m: D } = view.plan.plot;
   useEffect(() => {
     const things = (view.interior?.items ?? []).filter((i) => i.room === room.id && i.floor === room.floor), e = Math.min(0.4, room.w / 4, room.h / 4), size = things.reduce((s, i) => s + i.rect[2] * i.rect[3], 0), middle = (k: 0 | 1) => (size ? things.reduce((s, i) => s + (i.rect[k] + i.rect[k + 2] / 2) * i.rect[2] * i.rect[3], 0) / size : room[k ? "y" : "x"] + room[k ? "h" : "w"] / 2), mx = middle(0), my = middle(1);     // looks at the furniture
-    const away = (x: number, y: number) => Math.min(9, ...things.map((i) => Math.hypot(Math.max(i.rect[0] - x, 0, x - i.rect[0] - i.rect[2]), Math.max(i.rect[1] - y, 0, y - i.rect[1] - i.rect[3])) + (i.h < 0.9 ? 0.25 : 0)));
+    const solid = [...things, ...(view.drawing.lift ? [{ rect: view.drawing.lift.rect, h: 2.4 }] : [])];
+    const away = (x: number, y: number) => Math.min(9, ...solid.map((i) => Math.hypot(Math.max(i.rect[0] - x, 0, x - i.rect[0] - i.rect[2]), Math.max(i.rect[1] - y, 0, y - i.rect[1] - i.rect[3])) + (i.h < 0.9 ? 0.25 : 0)));
     // tall things close by in the way of the view
-    const hidden = (x: number, y: number) => things.filter((i) => { const a = i.rect[0] + i.rect[2] / 2 - x, b = i.rect[1] + i.rect[3] / 2 - y, n = Math.hypot(a, b), m = Math.hypot(mx - x, my - y) || 1; return i.h > 1.4 && n < 1.7 && (a * (mx - x) + b * (my - y)) / (n * m) > 0.75; }).length;
+    const hidden = (x: number, y: number) => solid.filter((i) => { const a = i.rect[0] + i.rect[2] / 2 - x, b = i.rect[1] + i.rect[3] / 2 - y, n = Math.hypot(a, b), m = Math.hypot(mx - x, my - y) || 1; return i.h > 1.4 && n < 1.7 && (a * (mx - x) + b * (my - y)) / (n * m) > 0.75; }).length;
     const spots = [0, 0.5, 1].flatMap((a) => [0, 0.5, 1].map((b) => [room.x + e + a * (room.w - 2 * e), room.y + e + b * (room.h - 2 * e)]))
       .map(([x, y]) => ({ x, y, good: Math.min(0.75, away(x, y)) * 12 + Math.min(4, Math.hypot(x - mx, y - my)) - hidden(x, y) * 5 })).sort((a, b) => b.good - a.good);
     const { x, y } = spots[0], [dx, dy] = Math.hypot(mx - x, my - y) < 0.1 ? [0, 1] : [mx - x, my - y], n = Math.hypot(dx, dy) * 20, eye = room.floor * floorHeight + 1.55;
@@ -104,7 +105,14 @@ function Standing({ room, view, floorHeight }: { room: Room; view: View; floorHe
   return null;
 }
 
-function Name({ text, at, wide }: { text: string; at: [number, number, number]; wide: number }) {
+/** Something that only the user has a name for is a plain shape, so its name stands over it. */
+export function OwnNames({ view, only, real }: { view: View; only?: number | null; real?: boolean }) {
+  const { plan, drawing } = view, W = plan.plot.width_m, D = plan.plot.depth_m, FH = drawing.floor_height;
+  const all = [...drawing.yard.map((f) => ({ ...f, floor: f.floor ?? 0, y: (f.floor ? f.floor * FH : GROUND) + f.tall })), ...(view.interior?.items ?? []).map((i) => ({ ...i, y: i.floor * FH + i.h }))].filter((x) => x.kind === "custom" && (only === undefined || only === null || x.floor === only));
+  return <>{all.map((x) => <Name key={x.id} text={x.name} real={real} wide={2.2} at={[x.rect[0] + x.rect[2] / 2 - W / 2, x.y + 0.3, D / 2 - x.rect[1] - x.rect[3] / 2]} />)}</>;
+}
+
+function Name({ text, at, wide, real }: { /** Hidden behind walls, as in the walk. */ real?: boolean; text: string; at: [number, number, number]; wide: number }) {
   const [map, ratio] = useMemo(() => {
     const c = document.createElement("canvas"), g = c.getContext("2d")!, font = '600 44px "Segoe UI", "Nirmala UI", "Noto Sans Tamil", sans-serif';
     g.font = font;
@@ -117,7 +125,7 @@ function Name({ text, at, wide }: { text: string; at: [number, number, number]; 
   }, [text]);
   useEffect(() => () => map.dispose(), [map]);
   const h = Math.min(0.42, wide / ratio);
-  return <sprite position={at} scale={[h * ratio, h, 1]} renderOrder={5}><spriteMaterial map={map} depthTest={false} /></sprite>;
+  return <sprite position={at} scale={[h * ratio, h, 1]} renderOrder={5}><spriteMaterial map={map} depthTest={!!real} /></sprite>;
 }
 
 /** only: one open floor, or null for the finished house from outside. */
@@ -171,13 +179,14 @@ export default function ModelView3D({ view, only }: { view: View; only: number |
           <Pieces list={pieces} style={style} />
           <Pieces list={dressing} style={style} />
           {outside && <Outside name={view.name} out={out} reach={reach} front={front} evening={evening} />}
-          {room && foot && <mesh position={[foot[0] + foot[2] / 2 - W / 2, base + FH - 0.06, D / 2 - foot[1] - foot[3] / 2]} castShadow><boxGeometry args={[foot[2], 0.115, foot[3]]} /><meshStandardMaterial color="#fdfbf5" roughness={0.9} /></mesh>}
+          {room && foot && !isCourtyard(room) && <mesh position={[foot[0] + foot[2] / 2 - W / 2, base + FH - 0.06, D / 2 - foot[1] - foot[3] / 2]} castShadow><boxGeometry args={[foot[2], 0.115, foot[3]]} /><meshStandardMaterial color="#fdfbf5" roughness={0.9} /></mesh>}
           {room && <pointLight position={[room.x + room.w / 2 - W / 2, base + FH - 0.75, D / 2 - room.y - room.h / 2]} color={evening ? "#ffcf94" : "#fff4e2"} intensity={evening ? 9 : 5} distance={12} decay={1.6} />}
           {!outside && only! > 0 && plan.rooms.filter((r) => r.type === "stair" && r.floor === only).map((r) => {
             const [a, b, c, d] = stairwell(r);
             return <mesh key={r.id} rotation-x={-Math.PI / 2} position={[a + c / 2 - W / 2, base - WELL, D / 2 - b - d / 2]}><planeGeometry args={[c, d]} /><meshStandardMaterial color="#5d5a54" /></mesh>;
           })}
           {plan.rooms.filter(shown).map(floorOf).map((r) => <Tiles key={r.id} room={r} view={view} at={[r.x + r.w / 2 - W / 2, r.floor * FH + 0.005, D / 2 - r.y - r.h / 2]} />)}
+          <OwnNames view={view} only={outside ? null : only} real={outside} />
           {cut && plan.rooms.filter(shown).map((r) => <Name key={r.id} text={roomName(plan, r, lang)} wide={Math.max(r.w, r.h) * 0.8} at={[r.x + r.w / 2 - W / 2, base + LOW + 0.45, D / 2 - r.y - r.h / 2]} />)}
           {cut && decks.map((k, i) => <Name key={`deck${i}`} text={t("deck")} wide={Math.max(k.w, k.h) * 0.8} at={[k.x + k.w / 2 - W / 2, base + LOW + 0.45, D / 2 - k.y - k.h / 2]} />)}
           {view.interior?.items.filter((i) => shown(i) && i.kind !== "counter" && i.kind !== "shower").map((i) => <Contact key={i.id} at={[i.rect[0] + i.rect[2] / 2 - W / 2, i.floor * FH + 0.012, D / 2 - i.rect[1] - i.rect[3] / 2]} size={[i.rect[2], i.rect[3]]} />)}

@@ -120,7 +120,16 @@ You can also describe the whole house in one go. For example:
 > 3BHK with wide car parking and a garden around the house. A Buddha statue in the middle of a pond and a swing behind it. On the left a pooja room like a temple, on the right an open kitchen.
 > Wooden stairs, with a Sai Baba statue between the kitchen and the stairs. On the first floor two master bedrooms with attached bathroom and a balcony opposite the door.
 
-The answer names every wish that is in the plan, and says what did not fit or cannot be drawn yet.
+The answer names every wish that is in the plan, and says what did not fit or cannot be drawn.
+
+Ask for almost anything: a lift, a courtyard, a skylight, solar panels, a shop, a music room with a piano, an aquarium, a badminton court, a cow shed. A room can have any name.
+A thing BuildRight has never heard of is drawn as a block with the name you gave it, and "throne 4 x 2 feet" sets its size.
+
+After that, change the house in everyday words:
+
+> the kitchen is too small · swap the kitchen and bedroom 1 · we have 3 cars · my parents are old, they need a bedroom downstairs · I don't want the balcony · show me a different one
+
+You can also ask about it: "how big is the hall", "where is the kitchen", "is there any problem". Some things are not planned, such as rooms under the ground. The answer says so and offers what comes closest.
 
 ### Speaking
 Press the microphone, allow it when the browser asks, and talk. Your words appear in the message box so you can correct them, then press Send.

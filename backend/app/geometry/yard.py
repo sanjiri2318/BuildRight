@@ -4,6 +4,8 @@ Everything stays inside the plot, clear of the house, the steps, the drive and t
 Lengths are metres.
 """
 import math
+from ..interior.things import CUSTOM, CUSTOM_H, CUSTOM_SIZES, GROUND, LID, THINGS
+from ..interior.things import ROOF as ON_ROOF
 from ..schemas.plan import Feature, Plan
 from . import metrics
 
@@ -24,7 +26,14 @@ SIZES: dict[str, tuple[tuple[tuple[float, float], ...], float]] = {
     "planter": (((3.0, 0.8), (2.2, 0.7), (1.5, 0.6)), 0.95),
 }
 ROOF = ("fountain", "pond", "swing", "statue", "gazebo", "bench", "tulsi", "slide", "lamp", "planter")      # what can stand on the terrace
+SIZES |= {k: (tuple((w / 1000, d / 1000) for w, d in t.sizes), t.h / 1000) for k, t in THINGS.items() if k in GROUND | ON_ROOF}
+SIZES[CUSTOM] = (tuple((w / 1000, d / 1000) for w, d in CUSTOM_SIZES), CUSTOM_H / 1000)
+SIZES["skylight"] = (((2.0, 2.0), (1.5, 1.5), (1.1, 1.1), (0.8, 0.8)), 0.7)
+ROOF = (*ROOF, *sorted(ON_ROOF), CUSTOM, "skylight")
 CLEAR, EDGE, STEP = 0.3, 0.3, 0.15
+BACK = {"solar", "watertank", "borewell", "sump", "septic", "shed", "cowshed", "coop", "doghouse", "generator", "clothesline", "compost", "dustbin", "greenhouse", "treehouse", "badminton", "cricket",
+        "basketball", "tennis", "barbecue", "scarecrow", "windmill", "sauna", "grinder"}            # stand behind the house when the user does not say where
+GATE = {"camera", "mailbox", "arch", "evcharger", "flagpole", "bikes", "cycles", "kolam"}            # near the road
 Box = tuple[float, float, float, float]                       # x0, y0, x1, y1
 
 
@@ -66,6 +75,16 @@ def _seen(plan: Plan, b: Box) -> tuple[float, float]:
     return {"S": (x / w, y), "N": (1 - x / w, d - y), "W": (1 - y / d, x), "E": (y / d, w - x)}[plan.plot.road_sides[0]]
 
 
+def sizes_of(f: Feature) -> tuple[tuple[tuple[float, float], ...], float]:
+    """Sizes to try and the height. A size the user gave is the only one."""
+    sizes, tall = SIZES.get(f.kind, SIZES["statue"])
+    if f.size:
+        w, d, h = f.size
+        w, d = w or d, d or w
+        return ((w, d),) if w else sizes, h or tall
+    return sizes, tall
+
+
 def place(plan: Plan) -> None:
     """Find a place for everything in the garden. What does not fit gets no size."""
     outside = [f for f in plan.features if not f.inside]
@@ -74,11 +93,11 @@ def place(plan: Plan) -> None:
     high = {f.id for f in outside if f.roof}
     holds = {f.id: f.within or f.id for f in outside}             # behind a statue in a pond is behind the pond
     # what others refer to comes first, and what stands in something else comes last
-    for f in sorted(outside, key=lambda f: (bool(f.within), bool(f.behind), -SIZES.get(f.kind, SIZES["statue"])[0][0][0])):
+    for f in sorted(outside, key=lambda f: (bool(f.within), bool(f.behind), -sizes_of(f)[0][0][0])):
         f.w = f.h = 0
         if taken is None:
             continue
-        sizes, f.tall = SIZES.get(f.kind, SIZES["statue"])
+        sizes, f.tall = sizes_of(f)
         if f.within in done:
             x0, y0, x1, y1 = done[f.within]
             n = round(min(0.9, 0.42 * min(x1 - x0, y1 - y0)), 2)
@@ -96,6 +115,26 @@ def place(plan: Plan) -> None:
             f.x, f.y, f.w, f.h = (round(v, 3) for v in (box[0], box[1], box[2] - box[0], box[3] - box[1]))
 
 
+def towers(plan: Plan) -> list[tuple[float, float, float, float, int]]:
+    """A pooja room built like a temple has a small tower on its roof, where there is open roof above it: x, y, w, h and the floor it stands on."""
+    from . import terrace
+    out = []
+    for r in plan.rooms:
+        if r.type != "pooja" or r.style.get("look") != "temple" or not plan.terrace:
+            continue
+        n = r.floor + 1
+        a = round(min(1.9, r.w + 0.1, r.h + 0.1), 2)
+        x, y = round(r.x + (r.w - a) / 2, 3), round(r.y + (r.h - a) / 2, 3)
+        busy = [(b[0] / 1000 - 0.3, b[1] / 1000 - 0.3, b[2] / 1000 + 0.3, b[3] / 1000 + 0.3) for b in [terrace._box(plan, n)] if b]
+        busy += [(k.x, k.y, k.x + k.w, k.y + k.h) for k in plan.decks or [] if k.door and k.floor == n]
+        if n == plan.floors and (s := plan.terrace.outside):
+            t, (p, q) = plan.terrace, s.arrive
+            busy.append({"W": (t.x, p, t.x + 1.4, q), "E": (t.x + t.w - 1.4, p, t.x + t.w, q), "S": (p, t.y, q, t.y + 1.4), "N": (p, t.y + t.h - 1.4, q, t.y + t.h)}[s.wall])
+        if a >= 0.9 and all(_apart((x, y, x + a, y + a), b) > 0 for b in busy):
+            out.append((x, y, a, a, n))
+    return out
+
+
 def _on_roof(plan: Plan, f: Feature, w: float, d: float, done: dict[str, Box]) -> Box | None:
     """A place on the open terrace: clear of the stair room and its door, of where the outside steps arrive, and of the water tank."""
     t = plan.terrace
@@ -104,6 +143,8 @@ def _on_roof(plan: Plan, f: Feature, w: float, d: float, done: dict[str, Box]) -
     e = 0.45                                  # the wall round the edge, and a hand of space
     head = [r for r in plan.rooms if r.id == "stair_roof"]
     taken = [(r.x - 1.2, r.y - 1.2, r.x + r.w + 1.2, r.y + r.h + 1.2) for r in head] + [b for i, b in done.items() if any(q.id == i and q.roof for q in plan.features)]
+    taken += [(r.x - 0.5, r.y - 0.5, r.x + r.w + 0.5, r.y + r.h + 0.5) for r in plan.rooms if r.style.get("use") == "courtyard"]      # open to the sky
+    taken += [(x, y, x + a, y + b) for x, y, a, b, n in towers(plan) if n == plan.floors]
     if s := t.outside:
         a, b = s.arrive
         taken.append({"W": (t.x, a, t.x + 1.4, b), "E": (t.x + t.w - 1.4, a, t.x + t.w, b), "S": (a, t.y, b, t.y + 1.4), "N": (a, t.y + t.h - 1.4, b, t.y + t.h)}[s.wall])
@@ -113,6 +154,12 @@ def _on_roof(plan: Plan, f: Feature, w: float, d: float, done: dict[str, Box]) -
         taken += [(r.x + r.w / 2 - 0.8, r.y + r.h / 2 - 0.8, r.x + r.w / 2 + 0.8, r.y + r.h / 2 + 0.8) for r in baths]
     side_on, best = plan.plot.road_sides[0] in "EW", None
     at = done.get(f.behind or f.near or "")
+    under = next((r for r in plan.rooms if r.id == f.near and r.floor == plan.floors - 1), None) if f.kind == "skylight" else None
+    if f.kind == "skylight" and under is None:            # over the room most people walk through
+        if f.near and not any(r.id == f.near for r in plan.rooms):
+            return None
+        under = next((r for kind in ("hall", "passage", "dining", "bedroom") for r in sorted(plan.rooms, key=lambda r: -r.w * r.h)
+                      if r.floor == plan.floors - 1 and r.type == kind and not r.style.get("use") and min(r.w, r.h) >= w), None)
     for a, b in ((w, d), (d, w)) if w != d else ((w, d),):
         nx, ny = int((t.w - a - 2 * e) / STEP), int((t.h - b - 2 * e) / STEP)
         for i in range(nx + 1 if t.w > a + 2 * e else 0):
@@ -121,11 +168,17 @@ def _on_roof(plan: Plan, f: Feature, w: float, d: float, done: dict[str, Box]) -
                 box = (x, y, x + a, y + b)
                 if min((_apart(box, q) for q in taken), default=9) < CLEAR:
                     continue
+                if under and not (under.x <= x and under.y <= y and x + a <= under.x + under.w and y + b <= under.y + under.h):
+                    continue
                 u, v = (x + a / 2 - t.x) / t.w, (y + b / 2 - t.y) / t.h
                 u, v = {"S": (u, v), "N": (1 - u, 1 - v), "W": (1 - v, u), "E": (v, 1 - u)}[plan.plot.road_sides[0]]      # 0 left to 1 right, 0 front to 1 back
                 cost = 0 if ((a, b) == (w, d)) != side_on or w == d else 0.2
-                if at:
+                if under:
+                    cost += math.hypot(x + a / 2 - under.x - under.w / 2, y + b / 2 - under.y - under.h / 2)
+                elif at:
                     cost += _apart(box, at)
+                elif f.kind in BACK:                                              # out of the way, at the back
+                    cost += 4 * min(1 - v, 0.6 + u, 1.6 - u) + 0.5 * (1 - v)
                 elif f.kind in ("planter", "bench", "lamp"):                      # along the edge
                     cost += 6 * min(u, 1 - u, v, 1 - v)
                 else:
@@ -168,6 +221,10 @@ def _spot(plan: Plan, f: Feature, w: float, d: float, taken: list[Box], done: di
                     cost += max(0, front + depth / 2 - v) * 2
                 elif near:
                     cost += _apart(box, near) * 1.5
+                elif f.kind in BACK and f.side != "front":            # behind the house, or else beside it
+                    cost += max(0, front + depth / 2 - v) * 0.8
+                elif f.kind in GATE:
+                    cost += v * 1.2
                 else:                          # in front, where people come in
                     cost += max(0, v - front + depth / 2) * 1.5 + abs(u - middle) * 3
                     cost += 0.35 * min((_apart(box, t) for t in doors), default=0)
@@ -191,6 +248,8 @@ def art(f: Feature) -> list[tuple]:
     if f.kind == "statue":
         return [("rect", x0, y0, x1, y1), ("ellipse", cx, cy, a * 0.6, b * 0.6), ("ellipse", cx, cy, a * 0.25, b * 0.25)]
     out = [("rect", x0, y0, x1, y1)]
+    if f.kind in THINGS or f.kind in (CUSTOM, "skylight"):
+        return out + _marks(f, x0, y0, x1, y1, cx, cy, a, b)
     if f.kind == "planter":
         n = max(2, round(max(f.w, f.h) / 0.6))
         return out + [("ellipse", x0 + f.w * (k + 0.5) / n if f.w > f.h else cx, cy if f.w > f.h else y0 + f.h * (k + 0.5) / n, min(a, b) * 0.7, min(a, b) * 0.7) for k in range(n)]
@@ -209,6 +268,31 @@ def art(f: Feature) -> list[tuple]:
     elif f.kind == "slide":
         out += [("line", x0 + f.w * k, y0, x0 + f.w * k, y1) for k in (0.15, 0.3)] if f.w > f.h else [("line", x0, y0 + f.h * k, x1, y0 + f.h * k) for k in (0.15, 0.3)]
     return out
+
+
+ROUND = {"firepit", "trampoline", "umbrella", "watertank", "flagpole", "telescope", "birdbath", "windmill", "kolam", "christmastree", "camera", "oillamp", "dustbin", "helipad", "jacuzzi", "floorlamp"}
+ROOFED = {"shed", "cowshed", "coop", "doghouse", "hut", "tent", "treehouse", "greenhouse", "party", "sauna", "skylight", "bikes", "cycles"}
+
+
+def _marks(f: Feature, x0, y0, x1, y1, cx, cy, a, b) -> list[tuple]:
+    """What is drawn inside the outline of a thing: rings, a roof with its ridge, the rows of panels or the lines of a court."""
+    wide = f.w >= f.h
+    if f.kind in ROUND:
+        return [("ellipse", cx, cy, a * k, b * k) for k in (0.96, 0.6)]
+    if f.kind in ROOFED:
+        return [("line", x0, y0, x1, y1), ("line", x0, y1, x1, y0)]
+    if f.kind == "solar":
+        n = max(1, round(max(f.w, f.h) / 1.05))
+        return [("line", x0 + f.w * k / n, y0, x0 + f.w * k / n, y1) if wide else ("line", x0, y0 + f.h * k / n, x1, y0 + f.h * k / n) for k in range(1, n)] + [
+            ("line", x0, cy, x1, cy) if wide else ("line", cx, y0, cx, y1)]
+    if f.kind in ("badminton", "tennis", "cricket"):
+        net = [("line", cx, y0, cx, y1)] if wide else [("line", x0, cy, x1, cy)]
+        return net + [("rect", x0 + f.w * 0.07, y0 + f.h * 0.07, x1 - f.w * 0.07, y1 - f.h * 0.07)]
+    if f.kind == "basketball":
+        return [("ellipse", cx, cy, min(a, b) * 0.45, min(a, b) * 0.45), ("rect", cx - min(a, 0.9), y1 - min(f.h, 2.4), cx + min(a, 0.9), y1)]
+    if f.kind in LID:
+        return [("rect", cx - 0.3, cy - 0.3, cx + 0.3, cy + 0.3)]
+    return [("rect", x0 + f.w * 0.14, y0 + f.h * 0.14, x1 - f.w * 0.14, y1 - f.h * 0.14)]
 
 
 def plants(plan: Plan) -> list[dict]:

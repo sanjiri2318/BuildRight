@@ -11,6 +11,7 @@ from ..schemas.plan import Plan
 from . import catalog as c, finishes, symbols
 from .design import CLEAR, DROP, Design, ceiling, design, load_kw, quantities, steps
 from .electrical import LAMPS
+from .things import THINGS
 
 
 def _keys(b, points) -> list[list]:
@@ -33,7 +34,9 @@ def _keys(b, points) -> list[list]:
 
 @lru_cache
 def words(lang: str) -> dict:
-    return yaml.safe_load((Path(__file__).parent.parent / "i18n" / f"fit_{lang}.yaml").read_text(encoding="utf-8"))
+    t = yaml.safe_load((Path(__file__).parent.parent / "i18n" / f"fit_{lang}.yaml").read_text(encoding="utf-8"))
+    t["kinds"] |= {k: v.ta if lang == "ta" else v.en for k, v in THINGS.items()}
+    return t
 
 
 def _m(v):
@@ -109,13 +112,13 @@ def view(plan: Plan, lang: str) -> dict | None:
         return None
     t, e = words(lang), d.electrical
     extras = {r.id: [k for k, types in c.EXTRAS.items() if r.type in types and k not in r.extra] + [k for k in r.without] for r in plan.rooms}
-    items = []
+    items, named = [], {f.id: explainer.called(f, lang) for f in plan.features}
     for i in d.items:
         s = i.spot
         x0, y0, x1, y1 = (min(b[0] for b in s.bodies), min(b[1] for b in s.bodies), max(b[2] for b in s.bodies), max(b[3] for b in s.bodies))
-        items.append({"id": i.id, "kind": s.kind, "style": s.style, "room": i.room.id, "floor": i.room.floor, "name": explainer.thing(s.kind, s.style, lang) if s.kind == "statue" else t["kinds"][s.kind], "detail": detail(i, lang),
+        items.append({"id": i.id, "kind": s.kind, "style": s.style, "room": i.room.id, "floor": i.room.floor, "name": named[s.more["feature"]] if "feature" in s.more else t["kinds"][s.kind], "detail": detail(i, lang),
                       "w": _m(s.w), "d": _m(s.d), "h": _m(s.h), "wall": s.wall, "offset": _m(s.at), "rect": [_m(x0), _m(y0), _m(x1 - x0), _m(y1 - y0)],
-                      "movable": s.kind not in ("bedside", "coffee", "counter", "car"),
+                      "movable": s.kind not in ("bedside", "coffee", "counter", "car") and "feature" not in s.more,
                       "art": [_shape(a) for a in i.art], "parts": [_shape(("", *p[:6]))[1:] + [p[6]] for p in i.parts]})
     boards = [{"id": b.id, "kind": b.kind, "room": b.room, "at": b.at, "floor": d.spaces[b.at].room.floor, "x": _m(b.x), "y": _m(b.y), "wall": b.wall, "name": t["boards"][b.kind],
                "holds": [{"name": t["switches"][k], "n": n} for k, n in b.has.items()], "keys": _keys(b, e.points)} for b in [*e.panels, *e.boards]]

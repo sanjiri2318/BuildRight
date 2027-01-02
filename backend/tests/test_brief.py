@@ -133,7 +133,7 @@ def test_a_thing_can_go_up_and_away_again(simple):
 
 
 @pytest.mark.parametrize("text,word", [
-    ("add a swimming pool on the terrace", "Swimming pool"), ("add solar panel in terrace", "solar"),
+    ("add a swimming pool on the terrace", "Swimming pool"), ("add a helipad on the terrace", "helipad"), ("add a basement", "parking"),
     ("make a kitchen on the terrace", "one more floor"), ("add a lift", "lift")])
 def test_what_cannot_be_done_is_said(simple, text, word):
     _, done, _, said = tell(simple, text)

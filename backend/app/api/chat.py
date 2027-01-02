@@ -62,7 +62,7 @@ def chat(pid: str, body: ChatIn, user: User = Depends(current_user), db: Session
         parts += told
     elif told:
         parts = [*told, *parts]
-    if any(o.op in ("start_over", "new_design") for o in done) or done and not before.rooms and plan.finish:
+    if plan.finish and (any(o.op in ("start_over", "new_design") for o in done) or done and not before.rooms):
         parts.append(explainer.say("look", body.lang, look=explainer.text(body.lang)["looks"][plan.finish.look].lower()))
     if problems:
         parts.append(explainer.say("not_done", body.lang) + " " + " ".join(problems))

@@ -25,9 +25,14 @@ def use(r: Room) -> str:
     return r.style.get("use", "")
 
 
-def wanted(plan: Plan) -> bool:
+def homeless(plan: Plan) -> bool:
+    """A lift that has no place yet."""
+    return plan.floors > 1 and not plan.drawn and any(f.kind == "lift" and not f.w for f in plan.features)
+
+
+def wanted(plan: Plan, lifts: bool = True) -> bool:
     """Whether the wishes for this house need this way of planning."""
-    return plan.scheme is not None or any(r.side or r.near or r.open or r.wide or use(r) and not plan.drawn for r in plan.rooms if not r.auto)
+    return plan.scheme is not None or lifts and homeless(plan) or any(r.side or r.near or r.open or r.wide or use(r) and not plan.drawn for r in plan.rooms if not r.auto)
 
 
 class Group:
@@ -97,7 +102,10 @@ class Composer:
         # ground in front of the house for what the user wants there
         yard = [FRONT_YARD.get(x.kind, 1200) for x in plan.features if not x.inside and not x.roof and not x.within and x.side in (None, "front")]
         self.yard = min(sum(sorted(yard, reverse=True)[:2]), 5200)
+        self.lift = any(f.kind == "lift" for f in plan.features)
         self.green = plan.garden
+        baths = [r.id for r in sorted(plan.rooms, key=lambda r: r.attached_to is None) if r.type == "bathroom"]
+        self.tub = next((f.want_room if f.want_room in baths else baths[0] for f in plan.features if f.kind in ("bathtub", "sauna") and baths), None)
         self.suites = {g.id for f in self.floors for g in f.values() if g.bath}
         self.pairs = [x.between for x in plan.features if len(x.between) == 2]
         self.random = random.Random(1009 * plan.variant + 7)
@@ -148,6 +156,8 @@ class Composer:
             return side
         if use(g.main) in ("sitout", "balcony") and len(g.all) == 1:
             return "F"
+        if use(g.main) == "courtyard":        # behind the stairs or the hall, where rooms stand on both sides of it
+            return rnd.choice("BBBLR") if not self.only else rnd.choice(["B", "B", self.only])
         options = [self.only, self.only, "B"] if self.only else ["L", "R"]
         if g.main.type in LOOSE and len(g.all) == 1 or g.main.side in ("middle", "back"):
             options += ["M", "B"]
@@ -155,7 +165,7 @@ class Composer:
 
     def _tidy(self, f: dict, groups: dict[str, Group]) -> None:
         for k in "LR":                        # the car stands at the road
-            f[k].sort(key=lambda i: (groups[i].main.type != "parking", groups[i].main.side != "front", groups[i].main.side == "back"))
+            f[k].sort(key=lambda i: (groups[i].main.type != "parking" and use(groups[i].main) != "shop", groups[i].main.side != "front", groups[i].main.side == "back"))
 
     def usable(self, s: dict) -> bool:
         """Whether a kept arrangement still has exactly the rooms of the plan."""
@@ -436,9 +446,13 @@ class Composer:
                 usual = 7e6 if r.style.get("look") == "temple" else 3.6e6
             if r.style.get("size") == "big":
                 usual *= 1.35
+            if self.lift and r.id == "hall_1":                         # the lift takes its part of the hall
+                usual += 4e6
+            if r.id == self.tub:              # a bathtub and the space to step into it
+                cost += 1500 * max(0, 1 - area / 6.2e6) + 1.5 * max(0, 2050 - min(du, dv))
             most = 1.9 if kind in ("hall", "passage") else 2.3 if kind == "bathroom" and r.attached_to in self.suites else 1.45
             if area > most * usual:
-                cost += (420 if kind in ("bedroom", "dining") else 260) * (area / usual - most)
+                cost += (900 if kind == "bedroom" else 420 if kind == "dining" else 260) * (area / usual - most)
             if area < 0.9 * usual and kind != "passage":
                 cost += (700 if kind in ("hall", "bedroom") else 250) * (0.9 - area / usual)
             narrow = {"bedroom": 3300 if r.id in self.suites else 3000, "hall": 3300, "kitchen": 2400, "pooja": 2100 if r.style.get("look") == "temple" else 1500, "dining": 2700}.get(kind, 0)
@@ -447,7 +461,7 @@ class Composer:
             long = max(du, dv) / min(du, dv)
             limit = 1.7 if kind in ("bedroom", "hall", "kitchen", "dining", "pooja") else 2.1 if kind != "passage" else 4.2 if use(r) == "balcony" else 3.4
             if long > limit:
-                cost += (220 if kind == "pooja" else 800 if kind in ("bedroom", "kitchen", "dining", "hall") and long > 2 else 120) * (long - limit)
+                cost += (220 if kind == "pooja" else 1500 if kind == "bedroom" and long > 1.8 else 800 if kind in ("kitchen", "dining", "hall") and long > 2 else 120) * (long - limit)
             if kind in NEEDS_AIR:
                 open_ = u == ru or v == rv or u + du == ru + rw or v + dv == rv + rh
                 if not open_:
@@ -460,6 +474,8 @@ class Composer:
                         cost += 300 + lack / 2000
                 if open_ and u != ru and u + du != ru + rw and v != rv and v + dv != rv + rh:
                     cost += 400
+            if use(r) == "shop" and v != rv:       # people come in from the road
+                cost += BAD
             if kind == "parking":
                 if v != rv:
                     cost += BAD
@@ -525,6 +541,11 @@ class Composer:
         cost = max(0, over) / 6
         if self.green:
             cost += max(0, 2000 - (self.width - rw)) / 14
+        for x in leaves(trees[0]):            # a courtyard is open to the sky, so no room stands over it
+            if use(x.room) == "courtyard":
+                cost += 7000 * (len(trees) > 1 and any(_over(x.box, t.box) for t in trees[1:]))
+        if self.lift and len(trees) > 1:
+            cost += _shaft(trees)
         cost += sum(320 for f in s["floors"] for k in "LRMFB" for i in f[k] if self.taste.get(i, k) != k)
         cost += sum(90 for f in s["floors"] for i, k in f["form"].items() if self.shape.get(i, k) != k)
         cost += 150 * (self.first is not None and self.first != s["first"])
@@ -574,6 +595,25 @@ class Composer:
 
 def copy(s: dict) -> dict:
     return {**s, "w": list(s["w"]), "floors": [{**{k: list(f[k]) for k in "LRMFB"}, "form": dict(f["form"])} for f in s["floors"]]}
+
+
+def _over(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def _shaft(trees) -> float:
+    """What is missing for a lift: a part of the hall or passage that lies at the same place on every floor, with space to stand in front and walk past."""
+    parts = [(None, 0.0)]
+    for tree in trees:
+        open_ = [x.box for x in leaves(tree) if x.room.type in ("hall", "passage", "dining") and use(x.room) not in CLOSED and use(x.room) != "courtyard"]
+        new = []
+        for p, lack in parts:
+            for b in open_:
+                q = b if p is None else (max(p[0], b[0]), max(p[1], b[1]), min(p[0] + p[2], b[0] + b[2]) - max(p[0], b[0]), min(p[1] + p[3], b[1] + b[3]) - max(p[1], b[1]))
+                if min(q[2:]) > 1300:
+                    new.append((q, max(lack, 2900 - min(b[2:]))))
+        parts = sorted(new, key=lambda x: max(0, x[1]) - min(x[0][2], x[0][3]))[:12]
+    return min((1.5 * max(0, lack) + 1.5 * max(0, 2600 - max(q[2:])) + 1.5 * max(0, 1800 - min(q[2:])) for q, lack in parts), default=4000.0)
 
 
 def _gap(a, b) -> float:

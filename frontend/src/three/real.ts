@@ -3,6 +3,7 @@ import type { Board, Item, Rect, Room, Side, View } from "../api/types";
 import { type Box, SLAB } from "./buildScene";
 import { fountain, hanging, potted, statue } from "./garden";
 import { deity, glassDoors, gopuram, handrails, temples } from "./temple";
+import { HANGS, known, liftDoors, shaft, thing } from "./things";
 import { block, drape, pipe, plate, rod, skin, soft, turned } from "./shapes";
 
 /** One shape with its material, already in its place. Items keep the size and place they have on the plan. */
@@ -459,7 +460,16 @@ export function buildReal(view: View): Real {
       const top = Math.min(H, fit?.ceilings.find((c) => c.room === i.room && c.style === "full")?.clear ?? H);
       for (const m of i.kind === "statue" ? statue(i.style, w, d, i.h, 0.36) : i.kind === "swing" ? hanging(w, d, top) : i.kind === "plant" ? potted(Math.min(w, d) / 2, i.h) : fountain(Math.min(w, d) / 2, i.h)) put(m.kind, m.shape, w / 2, d / 2, 0);
     }
+    else if (known(i.kind) || i.kind === "custom") {
+      const low = i.parts[0]?.[4] ?? 0, top = Math.min(H, fit?.ceilings.find((c) => c.room === i.room)?.clear ?? H), up = HANGS.has(i.kind) ? top - i.h : low > 0.1 ? low : 0;
+      for (const m of thing(i.kind, w, d, i.h)) put(m.kind, m.shape, w / 2, d / 2, up);
+    }
     else if (!smaller(put, i, w, d, i.h)) for (const [x0, y0, x1, y1, low, high, kind] of i.parts) add(kind as Box["kind"], block(x1 - x0, high - low, y1 - y0), new Matrix4().makeTranslation((x0 + x1) / 2 - W / 2, low, D / 2 - (y0 + y1) / 2));
+  }
+  if (drawing.lift) for (let f = 0; f < plan.floors; f++) {
+    const { rect, wall } = drawing.lift, flat = wall === "N" || wall === "S", put = against(adding(f), rect, wall, W, D), w = flat ? rect[2] : rect[3], d = flat ? rect[3] : rect[2];
+    for (const m of shaft(w, d, H)) put(m.kind, m.shape, w / 2, d / 2, 0);
+    liftDoors(w, H, f, plan.floors).forEach(({ to, made }) => put.as(to === null ? {} : { use: `lift:${f}:${to}` }, () => { for (const m of made) put(m.kind, m.shape, w / 2, d, 0); }));
   }
   const spot = (x: number, y: number): Rect => [x, y, 0, 0];
   const socket = (put: Put, u: number, y: number, v = 0.012) => { put("black", rod(0.006, 0.003), u, v, y + 0.012, [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) put("black", rod(0.0045, 0.003), u + s * 0.011, v, y - 0.009, [Math.PI / 2, 0, 0]); };

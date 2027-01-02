@@ -2,6 +2,7 @@
 from ..geometry.plot import OPPOSITE, mm
 from ..schemas.plan import Plan, Room
 from . import catalog as c
+from .things import THINGS
 from .space import Space, Spot, choose, hits, inside, together
 
 WALK, SQUEEZE = 300, 250                      # half the width of the path that must stay free: 600 mm, or 500 mm when tight
@@ -54,22 +55,64 @@ class Furnish:
 
     def standing(self, got: list[Spot]) -> None:
         """Statues, swings and plants the user asked for. Less needed furniture makes way for them."""
-        sp = self.space
+        sp, later = self.space, []
         for f in self.plan.features:
             if not f.inside or f.room != self.room.id or f.kind not in c.STANDING:
                 continue
             sizes, high, front, gap = c.STANDING[f.kind]
+            thing = THINGS.get(f.kind)
+            if f.size:                        # the size the user gave, and no other
+                w, d, h = (mm(v) for v in f.size)
+                sizes, high = ((w or d, d or w),) if w or d else sizes, h or high
+            if thing and thing.mount:
+                later.append((f, thing, sizes, high))
+                continue
             aim = _middle_of(self.plan, f, self.room)
             options = [s for i, (w, d) in enumerate(sizes) for g in dict.fromkeys((gap, 0)) for s in sp.spots(
                 f.kind, f.style, w, d, high, front, gap=g, walls=f.wall or "NSEW", more={"feature": f.id},
                 cost=lambda s, i=i, aim=aim, high=high: i * 0.8 + _away(s.bodies[0], aim) / 700 + (1.5 if sp.has_window(s.wall, s.at, s.at + s.w, high) else 0))][:400]
             kept = list(got)
-            for gone in (None, "coffee", "shoes", "tv", "sofa", "table"):
+            for gone in (None, "shower") if f.kind == "bathtub" else (None, "bed") if f.kind == "bunkbed" else (None, "coffee", "shoes", "tv", "sofa", "table"):
                 got[:] = [s for s in got if s.kind != gone]
                 if self.add(got, options):
                     break
             else:
                 got[:] = kept
+        for x in later:
+            self.hang(got, *x)
+
+    def hang(self, got: list[Spot], f, thing, sizes, high: int) -> None:
+        """Pictures and clocks on a wall, carpets on the floor and lamps from the ceiling. Nobody bumps into them, so furniture can stand there too."""
+        sp, hung = self.space, [s for s in got if s.more.get("mount")]
+        for w, d in sizes:
+            out = []
+            if thing.mount == "wall":
+                for wall in f.wall or "NSEW":
+                    for at in range(0, sp.span(wall) - w + 1, 100):
+                        r = sp.rect(wall, at, 0, w, d)
+                        if any(v.wall == wall and v.a < at + w and v.b > at for v in sp.ways) or any(hits(r, x) for x in sp.columns) or sp.has_window(wall, at, at + w, thing.z + high):
+                            continue
+                        if any(hits(r, s.bodies[0]) for s in hung):
+                            continue
+                        front = sum(any(hits(sp.rect(wall, at, 0, w, 300), b) for b in s.bodies) * (9 if s.h > thing.z else 0) for s in got if not s.more.get("mount"))
+                        out.append(Spot(f.kind, f.style, wall, at, 0, w, d, high, (r,), (), front + abs(at + w / 2 - sp.span(wall) / 2) / 1000, False))
+            else:                             # in the middle of the room, the long side along the long side of the room
+                wall = "S" if (sp.span("S") >= sp.deep("S")) == (w >= d) else "W"
+                at, gap = (sp.span(wall) - w) // 2, (sp.deep(wall) - d) // 2
+                if at >= 0 and gap >= 0:
+                    r = sp.rect(wall, at, gap, w, d)
+                    near = next((s for s in got if s.kind == "coffee"), None)
+                    if thing.mount == "flat" and near:                       # a carpet lies under the coffee table
+                        x, y = ((near.bodies[0][k] + near.bodies[0][k + 2]) // 2 for k in (0, 1))
+                        a, b = r[2] - r[0], r[3] - r[1]
+                        q = (x - a // 2, y - b // 2, x - a // 2 + a, y - b // 2 + b)
+                        r = q if inside(q, sp.box) else r
+                    if not any(hits(r, s.bodies[0]) for s in hung if s.more["mount"] == thing.mount):
+                        out.append(Spot(f.kind, f.style, wall, at, gap, w, d, high, (r,), (), 0, False))
+            if out and (best := min(out, key=lambda s: (round(s.cost, 3), s.wall, s.at))).cost < 9:
+                best.more = {"feature": f.id, "mount": thing.mount}
+                got.append(best)
+                return
 
     def _passage(self) -> list[Spot]:
         if "wardrobe" not in self.kinds:

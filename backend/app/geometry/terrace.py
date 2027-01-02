@@ -149,11 +149,21 @@ def places(plan: Plan) -> Iterator[OutsideStair]:
     ends = (math.floor(plan.plot.width_m * 1000 + 1e-6), math.floor(plan.plot.depth_m * 1000 + 1e-6))
     tight = []
     for s in _places(plan):
+        if _by_a_hole(plan, s):
+            continue
         if s.kind == "straight" and _foot_room(s, ends) < FOOT:
             tight.append(s)
         else:
             yield s
     yield from tight
+
+
+def _by_a_hole(plan: Plan, s: OutsideStair) -> bool:
+    """Whether the steps would arrive where a courtyard leaves the roof open, or so near it that nobody can stand there."""
+    a, b = s.arrive
+    reach, wall = 1.2, 0.35
+    x0, y0, x1, y1 = {"W": (s.x + s.w, a, s.x + s.w + reach, b), "E": (s.x - reach, a, s.x, b), "S": (a, s.y + s.h, b, s.y + s.h + reach), "N": (a, s.y - reach, b, s.y)}[s.wall]
+    return any(r.style.get("use") == "courtyard" and r.floor == plan.floors - 1 and x0 < r.x + r.w + wall and r.x - wall < x1 and y0 < r.y + r.h + wall and r.y - wall < y1 for r in plan.rooms)
 
 
 def _foot_room(s: OutsideStair, ends: tuple[int, int]) -> int:

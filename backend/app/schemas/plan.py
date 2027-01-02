@@ -102,6 +102,8 @@ class Feature(BaseModel):
     id: str
     kind: str
     style: str = ""
+    label: str = ""                  # the name the user gave it, for a thing BuildRight has no shape for
+    size: tuple[float, float, float] | None = None       # width, depth and height the user asked for. 0 is not said
     inside: bool = False
     roof: bool = False               # on the terrace
     side: Literal["left", "right", "front", "back", "middle"] | None = None

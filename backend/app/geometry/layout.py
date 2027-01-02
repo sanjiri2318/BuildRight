@@ -36,7 +36,7 @@ THROUGH = {"hall": 1, "passage": 1, "stair": 2, "dining": 3, "kitchen": 50, "par
 
 # rooms that are passages with a use of their own: (minimum, usual) sizes, along the road and away from it
 USES = {"balcony": ((1200, 1500),) * 2, "dressing": ((1500, 2100),) * 2, "store": ((1200, 1800),) * 2, "utility": ((1200, 1800),) * 2,
-        "sitout": ((1800, 3000), (1500, 2100))}
+        "sitout": ((1800, 3000), (1500, 2100)), "courtyard": ((2100, 3000),) * 2, "shop": ((2400, 3000), (2700, 3600))}
 CLOSED = {"store", "utility", "balcony", "dressing"}      # drawn as rooms of their own, so nobody walks through them
 
 

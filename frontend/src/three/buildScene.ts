@@ -48,6 +48,20 @@ export function stairwell(r: Room): [number, number, number, number] {
   return long ? [r.x, r.y + near, r.w, r.h - first] : [r.x + near, r.y, r.w - first, r.h];
 }
 
+/** What is left of a rectangle, x y w h, when others are taken out of it. */
+export function carve(r: number[], holes: number[][]): [number, number, number, number][] {
+  let left: [number, number, number, number][] = [[r[0], r[1], r[2], r[3]]];
+  for (const [a, b, w, h] of holes) left = left.flatMap(([x, y, c, d]): typeof left => {
+    if (a >= x + c || a + w <= x || b >= y + d || b + h <= y) return [[x, y, c, d]];
+    const low = Math.max(y, b), high = Math.min(y + d, b + h);
+    return [[x, y, c, low - y], [x, high, c, y + d - high], [x, low, a - x, high - low], [a + w, low, x + c - a - w, high - low]];
+  }).filter(([, , c, d]) => c > 0.002 && d > 0.002);
+  return left;
+}
+export const isCourtyard = (r: Room) => r.style?.use === "courtyard";
+/** The glass over a skylight, a little inside its frame. */
+export const skylights = (view: View): [number, number, number, number][] => view.drawing.yard.filter((f) => f.kind === "skylight").map(({ rect: [x, y, w, h] }) => [x + 0.08, y + 0.08, w - 0.16, h - 0.16]);
+
 export function buildScene(view: View): { boxes: Box[]; overhead: Box[]; tall: Box[]; leaves: Leaf[] } {
   const { plan, drawing } = view, FH = drawing.floor_height, H = FH - SLAB;
   const ox = plan.plot.width_m / 2, oz = plan.plot.depth_m / 2;
@@ -97,11 +111,9 @@ export function buildScene(view: View): { boxes: Box[]; overhead: Box[]; tall: B
   }
   for (const c of plan.columns) for (let f = 0; f <= c.top_floor; f++) put(c.x - 0.008, c.y - 0.008, c.w + 0.016, c.h + 0.016, 0, H + 0.004, f, "pillar")      /* in front of the paint on the walls */;
   for (const [f, [x, y, w, h]] of Object.entries(drawing.footprints)) {
-    const hole = plan.rooms.filter((r) => r.type === "stair" && r.floor === Number(f) && r.floor > 0).map(stairwell)[0];
-    if (!hole) { put(x, y, w, h, -SLAB, 0, Number(f), "slab"); continue; }
-    const [a, b, c, d] = hole;                                              // the slab goes round the stairs coming up
-    put(x, y, w, b - y, -SLAB, 0, Number(f), "slab"); put(x, b + d, w, y + h - b - d, -SLAB, 0, Number(f), "slab");
-    put(x, b, a - x, d, -SLAB, 0, Number(f), "slab"); put(a + c, b, x + w - a - c, d, -SLAB, 0, Number(f), "slab");
+    // the slab goes round the stairs coming up, and round the lift
+    const n = Number(f), holes = n ? [...plan.rooms.filter((r) => r.type === "stair" && r.floor === n).map(stairwell), ...(drawing.lift && n < plan.floors ? [drawing.lift.rect] : [])] : [];
+    for (const [a, b, c, d] of carve([x, y, w, h], holes)) put(a, b, c, d, -SLAB, 0, n, "slab");
   }
   // a rail where the floor stops beside the stairs. Where they go on up, the next flight starts there.
   const goesOn = (q: Room) => plan.rooms.some((o) => o.type === "stair" && o.floor === q.floor + 1);
@@ -134,8 +146,8 @@ export function buildScene(view: View): { boxes: Box[]; overhead: Box[]; tall: B
   for (const r of plan.rooms) {
     const c = clear.get(r.id), e = 0.6;
     if (!c) continue;
-    const top = c.clear + 0.012;
-    if (c.style === "full") put(r.x, r.y, r.w, r.h, c.clear, top, r.floor, "white");
+    const top = c.clear + 0.012, light = r.floor === plan.floors - 1 ? skylights(view) : [];
+    if (c.style === "full") for (const [a, b, w, h] of carve([r.x, r.y, r.w, r.h], light)) put(a, b, w, h, c.clear, top, r.floor, "white");
     else {
       put(r.x, r.y, r.w, e, c.clear, top, r.floor, "white"); put(r.x, r.y + r.h - e, r.w, e, c.clear, top, r.floor, "white");
       put(r.x, r.y + e, e, r.h - 2 * e, c.clear, top, r.floor, "white"); put(r.x + r.w - e, r.y + e, e, r.h - 2 * e, c.clear, top, r.floor, "white");

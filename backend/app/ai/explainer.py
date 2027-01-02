@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 import yaml
 from ..export.drawing import feet
+from ..interior.things import THINGS
 from ..schemas.operations import Operation
 from ..schemas.plan import CheckResult, Plan
 
@@ -84,11 +85,11 @@ def describe(op: Operation, lang: str) -> str:
     if op.op == "change_room":
         return _changed(p, lang)
     if op.op == "add_feature":
-        p = {"what": thing(p.get("kind", ""), p.get("style", ""), lang)}
-    elif op.op == "remove_feature":
+        p = {"what": thing(p.get("kind", ""), p.get("style", ""), lang, p.get("label", ""))}
+    elif op.op in ("remove_feature", "change_feature"):
         p = {"target": thing(re.sub(r"_\d+$", "", p.get("target", "")), "", lang)}
     elif op.op == "add_room":
-        p = {"count": f"{p['count']} x " if p.get("count", 1) > 1 else "", "room": kind_name(p.get("type", ""), lang)}
+        p = {"count": f"{p['count']} x " if p.get("count", 1) > 1 else "", "room": p.get("label") if p.get("type") == "custom" and p.get("label") else kind_name(p.get("type", ""), lang)}
     else:
         p = {k: id_name(v, lang) if isinstance(v, str) and k != "label" else v for k, v in p.items()} | {"unit": p.get("unit", "ft")}
     try:
@@ -97,8 +98,16 @@ def describe(op: Operation, lang: str) -> str:
         return op.op.replace("_", " ")
 
 
-def thing(kind: str, style: str, lang: str) -> str:
+def called(f, lang: str) -> str:
+    return thing(f.kind, f.style, lang, f.label)
+
+
+def thing(kind: str, style: str, lang: str, label: str = "") -> str:
     """Something in the garden, or a statue, by its name."""
+    if label:
+        return label
+    if t := THINGS.get(kind):
+        return t.ta if lang == "ta" else t.en
     t = text(lang)["things"]
     return t.get(style if kind == "statue" else kind) or t.get(kind, kind)
 
@@ -117,7 +126,7 @@ def wishes(plan: Plan, lang: str) -> list[str]:
     for what, i in unmet(plan):
         if what == "feature":
             f = next(f for f in plan.features if f.id == i)
-            out.append(t["unmet"]["feature"].format(what=thing(f.kind, f.style, lang)))
+            out.append(t["unmet"]["feature"].format(what=called(f, lang)))
         else:
             out.append(t["unmet"][what.split("_")[0]].format(room=name(plan, i, lang), side=t["wish"].get(what, "")))
     return list(dict.fromkeys(out))
@@ -143,7 +152,7 @@ def granted(plan: Plan, lang: str) -> list[str]:
         if got and not (r.type == "stair" and r.floor):
             out.append(f"{kind_name('stair', lang) if r.type == 'stair' else name(plan, r.id, lang)} ({', '.join(got)})")
     out += [text(lang)["things"]["garden"]] if plan.garden else []
-    return out + [say("on_terrace", lang, what=thing(f.kind, f.style, lang)) if f.roof else thing(f.kind, f.style, lang) for f in plan.features if f.w]
+    return out + [say("on_terrace", lang, what=called(f, lang)) if f.roof else called(f, lang) for f in plan.features if f.w]
 
 
 def _fitting(name: str, p: dict, lang: str) -> str:
@@ -185,6 +194,8 @@ def summary(before: Plan, after: Plan, ops: list[Operation], checks: list[CheckR
     parts = [say("done", lang)] + [say("sizes", lang, name=name(after, r.id, lang), w=feet(r.w), h=feet(r.h)) for r in show[:8]]
     if any(r.id in old and r not in show and (r.w, r.h) != (old[r.id].w, old[r.id].h) for r in after.rooms):
         parts.append(say("others", lang))
+    if not after.rooms:
+        return say("done", lang)
     bad = [c for c in checks if c.status in ("FAIL", "WARN")]
     parts.append(say("problems", lang) + " " + " ".join(explain(c, after, lang) for c in bad) if bad else say("all_pass", lang))
     return " ".join(parts)

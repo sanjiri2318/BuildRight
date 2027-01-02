@@ -189,7 +189,7 @@ def _label(sp: Space, busy: list[tuple], h: int = 240) -> tuple[int, int]:
 
 def ceiling(room: Room) -> tuple[str, int] | None:
     """Style, and the lowest clear height under it in mm."""
-    if room.type not in c.STYLES["ceiling"][0]:
+    if room.type not in c.STYLES["ceiling"][0] or room.style.get("use") == "courtyard":
         return None
     style = c.chosen(room, "ceiling")
     return style, CLEAR - (DROP if style != "plain" else 0)

@@ -4,6 +4,7 @@ from ..geometry import build, terrace, yard
 from ..geometry.plot import zone
 from ..interior import symbols
 from ..interior.design import design
+from ..interior.things import THINGS
 from ..schemas.plan import FT, Plan
 
 DISCLAIMER = ("Early planning help only. Not an approval drawing and not a structural design. "
@@ -11,7 +12,8 @@ DISCLAIMER = ("Early planning help only. Not an approval drawing and not a struc
 NAMES = {"hall": "Hall", "bedroom": "Bedroom", "kitchen": "Kitchen", "dining": "Dining", "bathroom": "Bathroom",
          "parking": "Parking", "pooja": "Pooja", "stair": "Stairs", "passage": "Passage", "stair_roof": "Stair room",
          "balcony": "Balcony", "dressing": "Dressing", "store": "Store", "utility": "Utility", "sitout": "Sit-out", "study": "Study", "library": "Library", "office": "Office", "gym": "Gym",
-         "theatre": "Home theatre", "lounge": "Lounge", "servant": "Helper's room", "prayer": "Prayer room"}
+         "theatre": "Home theatre", "lounge": "Lounge", "servant": "Helper's room", "prayer": "Prayer room",
+         "courtyard": "Courtyard", "shop": "Shop", "custom": "Room"}
 # What each drawing shows on top of the walls
 SHEETS = {"plan": ("FURNITURE", "CEILING"), "wiring": ("ELECTRICAL", "WIRE_LIGHT", "WIRE_POWER"), "pipes": ("SOIL", "WASTE", "DRAIN", "COLD", "HOT", "PLUMBING")}
 
@@ -38,6 +40,12 @@ def room_name(plan: Plan, r) -> str:
         return NAMES[use] + (f" {same.index(r) + 1}" if len(same) > 1 else "")
     same = [q for q in plan.rooms if q.type == r.type and q.id not in NAMES and not q.style.get("use")]
     return NAMES[r.type] + (f" {same.index(r) + 1}" if len(same) > 1 else "")
+
+
+def _called(f) -> str:
+    if f.label.isascii() and f.label:
+        return f.label
+    return "Plant bed" if f.kind == "planter" else THINGS[f.kind].en if f.kind in THINGS else "Item" if f.kind == "custom" else f.kind.capitalize()
 
 
 def floor_name(f: int, plan: Plan | None = None) -> str:
@@ -150,7 +158,7 @@ def shapes(plan: Plan, floor: int, sheets: tuple[str, ...] = ("plan",)) -> list[
         if not f.inside and f.w and floor == (f.floor if f.roof else 0):
             out += [Shape("GARDEN", k, (n[0], n[1], n[2] - n[0], n[3] - n[1]) if k == "rect" else tuple(n)) for k, *n in yard.art(f)]
             if not f.within:
-                out.append(Shape("TEXT", "text", (f.x + f.w / 2, f.y - 0.16, 0.17), "Plant bed" if f.kind == "planter" else f.kind.capitalize()))
+                out.append(Shape("TEXT", "text", (f.x + f.w / 2, f.y - 0.16, 0.17), _called(f)))
     out += _inside(plan, floor, sheets)
     d = design(plan)
     out += _terrace(plan, floor, d)

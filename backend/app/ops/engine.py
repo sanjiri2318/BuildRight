@@ -31,8 +31,9 @@ def new_id(plan: Plan, kind: str) -> str:
 # What people call a room -> how it is planned: its type, what it is not furnished with, and what it gets
 OTHER = {"study": ("bedroom", ["bed", "bedside", "dresser"], ["study"]), "office": ("bedroom", ["bed", "bedside", "dresser"], ["study"]),
          "library": ("bedroom", ["bed", "bedside", "dresser"], ["study"]), "gym": ("bedroom", ["bed", "bedside", "wardrobe"], []), "theatre": ("hall", [], []),
+         "shop": ("hall", ["tv", "sofa", "coffee"], []), "custom": ("bedroom", ["bed", "bedside", "wardrobe", "dresser"], []),
          "servant": ("bedroom", ["bedside", "dresser"], []), "prayer": ("pooja", ["altar"], [])}
-PLAIN = ("balcony", "dressing", "store", "utility", "sitout")
+PLAIN = ("balcony", "dressing", "store", "utility", "sitout", "courtyard")
 
 
 def new_room(plan: Plan, kind: str, floor: int, **more) -> Room:
@@ -86,6 +87,18 @@ def change_room(plan: Plan, p: o.ChangeRoom):
             q.open = p.open
     if p.wide is not None:
         r.wide = p.wide
+    if p.spaces:
+        if r.type != "parking":
+            raise OpError("Only the car parking has car spaces.")
+        r.spaces = p.spaces
+    if p.floor is not None:
+        if plan.drawn:
+            raise OpError("Change the drawing to add that.")
+        if r.type in ("stair", "parking") or p.floor >= plan.floors:
+            raise OpError("That room cannot go to that floor.")
+        for q in plan.rooms:
+            if q is r or q.attached_to == r.id:
+                q.floor, q.side, q.near = p.floor, None, None
     _belongs(plan, r, p)
 
 
@@ -142,6 +155,8 @@ def add_room(plan: Plan, p: o.AddRoom):
         raise OpError("There is one staircase, and it is already in the plan." if p.count == 1 else "Only one staircase is supported.")
     if p.type == "stair" and plan.floors == 1:
         plan.stairs = "inside"
+    if p.type in ("shop", "courtyard") and p.floor:
+        raise OpError("A shop or a courtyard has to be on the ground floor.")
     if p.type == "balcony" and not p.floor:
         raise OpError("A balcony needs an upper floor. On the ground floor, ask for a sit-out.")
     near = room(plan, p.near) if p.near else None
@@ -408,18 +423,27 @@ def _apply(plan: Plan, op: o.Operation) -> Plan:
 def _change(plan: Plan, op: o.Operation) -> Plan:
     new = plan.model_copy(deep=True)
     out = HANDLERS[op.op](new, parse(op))
-    if op.op in fittings.HANDLERS:               # walls and doors stay as they are
+    if op.op in fittings.HANDLERS and op.params.get("part") != "windows":               # walls and doors stay as they are
         features.settle(new)
         return new
     if op.op == "start_over":
         return new
-    if op.op in features.HANDLERS and not (new.scheme or compose.wanted(new)):
+    if op.op in features.HANDLERS and not (new.scheme or compose.wanted(new, False)):
         features.settle(new)
-        return new
+        if not compose.homeless(new):
+            return new
     pinned, opening = out if isinstance(out, tuple) else (out, None)
     _stairs(new)
     build.rebuild(new, pinned)
     features.settle(new)
+    if new.scheme is None and compose.homeless(new):          # the house is arranged again, round the lift
+        try:
+            round_it = new.model_copy(deep=True)
+            build.rebuild(round_it, pinned)
+            features.settle(round_it)
+            new = round_it
+        except OpError:
+            pass
     if opening:
         build.require_kept(new, opening)
     return new
@@ -498,7 +522,7 @@ def _new_house(ops: list[o.Operation]):
     """Split the operations into plot and floor count, rooms without fixed sizes, and everything after that."""
     start = [op for op in ops if op.op in ("start_over", "set_plot", "set_floors", "set_terrace_stairs", "set_garden")]
     rooms = [op for op in ops if op.op == "add_room"]
-    if not house.has_wishes(rooms):           # a plain house gets the rooms with exact sizes after the rest
+    if not house.has_wishes(rooms, ops):         # a plain house gets the rooms with exact sizes after the rest
         rooms = [op for op in rooms if not (op.params.get("w") or op.params.get("h"))]
     return start, rooms, [op for op in ops if op not in start and op not in rooms]
 

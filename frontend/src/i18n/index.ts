@@ -12,8 +12,8 @@ const ROOMS: Record<Lang, Record<RoomType, string>> = {
 
 /** What a room is used for, when that is more than its type. The server names rooms in the same way. */
 const USES: Record<Lang, Record<string, string>> = {
-  en: { balcony: "Balcony", dressing: "Dressing corner", store: "Store", utility: "Utility", sitout: "Sit-out", study: "Study", library: "Library", office: "Office", gym: "Gym", theatre: "Home theatre", lounge: "Family lounge", servant: "Helper's room", prayer: "Prayer room" },
-  ta: { balcony: "பால்கனி", dressing: "உடை மாற்றும் இடம்", store: "சேமிப்பு அறை", utility: "யூட்டிலிட்டி", sitout: "திண்ணை", study: "படிப்பு அறை", library: "நூலகம்", office: "அலுவலக அறை", gym: "உடற்பயிற்சி அறை", theatre: "ஹோம் தியேட்டர்", lounge: "குடும்ப ஹால்", servant: "உதவியாளர் அறை", prayer: "பிரார்த்தனை அறை" },
+  en: { balcony: "Balcony", dressing: "Dressing corner", store: "Store", utility: "Utility", sitout: "Sit-out", study: "Study", library: "Library", office: "Office", gym: "Gym", theatre: "Home theatre", lounge: "Family lounge", servant: "Helper's room", prayer: "Prayer room", courtyard: "Courtyard", shop: "Shop", custom: "Room" },
+  ta: { balcony: "பால்கனி", dressing: "உடை மாற்றும் இடம்", store: "சேமிப்பு அறை", utility: "யூட்டிலிட்டி", sitout: "திண்ணை", study: "படிப்பு அறை", library: "நூலகம்", office: "அலுவலக அறை", gym: "உடற்பயிற்சி அறை", theatre: "ஹோம் தியேட்டர்", lounge: "குடும்ப ஹால்", servant: "உதவியாளர் அறை", prayer: "பிரார்த்தனை அறை", courtyard: "முற்றம்", shop: "கடை", custom: "அறை" },
 };
 
 export const say = (lang: Lang, k: string) => TEXT[lang][k as Key] ?? k;

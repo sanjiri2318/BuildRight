@@ -43,7 +43,7 @@ export interface Yard { id: string; kind: string; style: string; name: string; r
 export interface View {
   project_id: string; name: string; plan: Plan; zone: { x: number; y: number; w: number; h: number }; limits: Limits; checks: Check[];
   interior: Interior | null;
-  drawing: { swings: Swing[]; openings: Opening[]; footprints: Record<string, Rect>; floor_height: number; plinth: number; terrace_label: [number, number] | null; yard: Yard[]; plants: { kind: "tree" | "shrub" | "flower"; x: number; y: number; r: number }[] };
+  drawing: { swings: Swing[]; openings: Opening[]; footprints: Record<string, Rect>; floor_height: number; plinth: number; terrace_label: [number, number] | null; yard: Yard[]; lift?: { rect: Rect; wall: Side } | null; /** Towers of temple-like pooja rooms: x, y, width, depth and the floor they stand on. */ towers?: [number, number, number, number, number][]; plants: { kind: "tree" | "shrub" | "flower"; x: number; y: number; r: number }[] };
   areas: { plot: number; built: number; by_floor: number[] };
   history: HistoryItem[]; can_undo: boolean; can_redo: boolean;
 }

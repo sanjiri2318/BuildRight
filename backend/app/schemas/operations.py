@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .plan import Hex, Side
 
 Kind = Literal["hall", "bedroom", "kitchen", "dining", "bathroom", "parking", "pooja", "stair",
-               "balcony", "dressing", "store", "utility", "sitout", "study", "library", "office", "gym", "theatre", "servant", "prayer"]
+               "balcony", "dressing", "store", "utility", "sitout", "study", "library", "office", "gym", "theatre", "servant", "prayer", "courtyard", "shop", "custom"]
 Where = Literal["left", "right", "front", "back", "middle"]
 Unit = Literal["ft", "m"]
 
@@ -131,7 +131,7 @@ class AddWindow(Params):
     unit: Unit = "ft"
 
 
-Part = Literal["bed", "wardrobe", "toilet", "counter", "cabinets", "tv", "sofa", "table", "ceiling", "lights", "floor", "feature", "walltiles", "switches", "car", "car2"]
+Part = Literal["bed", "wardrobe", "toilet", "counter", "cabinets", "tv", "sofa", "table", "ceiling", "lights", "floor", "feature", "walltiles", "switches", "car", "car2", "windows"]
 Extra = Literal["bed", "wardrobe", "bedside", "study", "dresser", "tv", "sofa", "coffee", "table", "shoes", "counter", "fridge", "washer", "toilet", "shower",
                 "basin", "altar", "car"]
 
@@ -254,6 +254,8 @@ class ChangeRoom(Params):
     open: bool | None = None
     wide: bool | None = None
     look: str | None = Field(None, max_length=20)
+    spaces: int | None = Field(None, ge=1, le=4, description="Cars in the car space")
+    floor: int | None = Field(None, ge=0, le=3)
 
     @model_validator(mode="after")
     def some_change(self):
@@ -266,6 +268,11 @@ class AddFeature(Params):
     """Add something to the garden, or a statue, swing or plant inside the house."""
     kind: str = Field(max_length=20)
     style: str = Field("", max_length=20)
+    label: str = Field("", max_length=40, description="custom only: what the user calls it")
+    w: float | None = Field(None, gt=0, le=200, description="Only if the user said it")
+    d: float | None = Field(None, gt=0, le=200)
+    h: float | None = Field(None, gt=0, le=60)
+    unit: Unit = "ft"
     inside: bool = False
     roof: bool = Field(False, description="On the terrace")
     side: Where | None = None
@@ -274,6 +281,27 @@ class AddFeature(Params):
     between: list[str] = Field([], max_length=2, description="Two room ids")
     near: str | None = Field(None, max_length=60)
     room: str | None = Field(None, max_length=60, description="Room id it has to stand in")
+
+
+class ChangeFeature(Params):
+    """Move something in the garden or a room, give it another size or another name."""
+    target: str = Field(max_length=60)
+    w: float | None = Field(None, gt=0, le=200)
+    d: float | None = Field(None, gt=0, le=200)
+    h: float | None = Field(None, gt=0, le=60)
+    unit: Unit = "ft"
+    scale: float | None = Field(None, ge=0.3, le=3, description="1.3 is 30 percent longer and wider")
+    side: Where | None = None
+    near: str | None = Field(None, max_length=60)
+    room: str | None = Field(None, max_length=60, description="Room id it has to stand in")
+    roof: bool | None = None
+    label: str | None = Field(None, max_length=40)
+
+    @model_validator(mode="after")
+    def some_change(self):
+        if len(self.model_fields_set - {"unit"}) < 2:
+            raise ValueError("give at least one change")
+        return self
 
 
 class RemoveFeature(Params):
@@ -312,7 +340,7 @@ OPS: dict[str, type[Params]] = {
     "move_room": MoveRoom, "swap_rooms": SwapRooms, "rename_room": RenameRoom, "add_door": AddDoor,
     "move_door": MoveDoor, "set_door_swing": SetDoorSwing, "add_window": AddWindow, "set_floors": SetFloors, "set_terrace_stairs": SetTerraceStairs,
     "use_drawing": UseDrawing,
-    "set_style": SetStyle, "set_finish": SetFinish, "change_room": ChangeRoom, "add_feature": AddFeature, "remove_feature": RemoveFeature,
+    "set_style": SetStyle, "set_finish": SetFinish, "change_room": ChangeRoom, "add_feature": AddFeature, "change_feature": ChangeFeature, "remove_feature": RemoveFeature,
     "set_garden": SetGarden, "new_design": NewDesign, "start_over": StartOver, "set_colour": SetColour, "place_item": PlaceItem, "add_item": AddItem, "remove_item": RemoveItem,
     "note": Note, "undo": Undo, "redo": Redo, "ask_clarification": AskClarification,
 }

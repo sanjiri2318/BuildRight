@@ -1,4 +1,5 @@
 """Sizes, choices and drawings of the things that go into a room. Sources are in docs/interior_sources.md."""
+from .things import CUSTOM, CUSTOM_H, CUSTOM_SIZES, INSIDE, THINGS
 
 # Choices the user can make: part -> (room types it belongs to, choices, usual choice first)
 STYLES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
@@ -16,6 +17,7 @@ STYLES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
               ("vitrified", "marble", "granite", "wood", "terracotta", "athangudi", "checks", "stone", "antiskid", "paver")),
     "feature": (("hall", "bedroom", "dining", "pooja", "passage"), ("none", "paint", "panels", "brick", "stone", "leaves", "stripes", "geometry")),
     "walltiles": (("bathroom", "kitchen"), ("white", "marble", "subway", "mosaic", "athangudi", "slate")),
+    "windows": (("hall", "bedroom", "kitchen", "dining"), ("usual", "large", "full")),
     "car": (("parking",), ("hatchback", "sedan", "suv", "muv", "4x4", "jeep")),
     "car2": (("parking",), ("hatchback", "sedan", "suv", "muv", "4x4", "jeep")),           # the second car, where there are two spaces
     "switches": (("hall", "bedroom", "kitchen", "dining", "bathroom", "pooja", "passage", "parking", "stair"), ("modular", "smart", "piano")),
@@ -45,6 +47,8 @@ STANDING: dict[str, tuple[tuple[tuple[int, int], ...], int, int, int]] = {
     "statue": (((750, 650), (550, 500), (420, 380)), 1500, 550, 0), "swing": (((1500, 650), (1200, 600)), 2300, 600, 450),
     "plant": (((450, 450), (350, 350)), 1200, 300, 0), "fountain": (((800, 550), (600, 450)), 1300, 450, 0),
 }
+STANDING |= {k: (t.sizes, t.h, t.front, 0) for k, t in THINGS.items() if k in INSIDE and k != "lift"}
+STANDING[CUSTOM] = (CUSTOM_SIZES, CUSTOM_H, 400, 0)
 STATUES = ("buddha", "saibaba", "ganesha", "krishna", "lakshmi", "murugan", "shiva", "saraswati", "perumal", "amman", "jesus", "mary", "angel", "elephant", "lion", "horse", "figure")
 
 MATTRESS = {"single": 915, "double": 1220, "queen": 1525, "king": 1830}     # width; every one is 1980 long
@@ -136,6 +140,10 @@ def art(kind: str, style: str, w: int, d: int, more: dict) -> list[tuple]:
         out += [("line", 0, d // 3, w, d // 3), ("circle", 60, 60, 35), ("circle", w - 60, 60, 35), ("circle", 60, d - 60, 35), ("circle", w - 60, d - 60, 35)]
     elif kind in ("plant", "fountain"):
         out = [("ellipse", w // 2, d // 2, w // 2, d // 2), ("ellipse", w // 2, d // 2, w // 4, d // 4), ("circle", w // 2, d // 2, 40)]
+    elif kind in THINGS and THINGS[kind].mount == "top":
+        out = [("ellipse", w // 2, d // 2, w // 2, d // 2), ("circle", w // 2, d // 2, w // 5)]
+    elif kind in THINGS or kind == CUSTOM:
+        out += [("rect", w * 14 // 100, d * 14 // 100, w * 86 // 100, d * 86 // 100)] if min(w, d) > 200 and not THINGS.get(kind, THINGS["chair"]).mount else []
     elif kind in ("bedside", "coffee"):
         out += [("circle", w // 2, d // 2, 90)] if kind == "bedside" else []
     return out
@@ -182,6 +190,9 @@ def parts(kind: str, style: str, w: int, d: int, h: int, more: dict) -> list[tup
         return [(0, 0, w, d, 420, 470, WOOD), (0, 0, w, 40, 470, 900, WOOD)]
     if kind in ("plant", "fountain"):
         return [(w // 4, d // 4, w - w // 4, d - d // 4, 0, 400, STONE)]
+    if kind in THINGS and THINGS[kind].mount:
+        z = THINGS[kind].z
+        return [(0, 0, w, d, z, z + h, WOOD)]
     if kind == "bedside":
         return [(0, 0, w, d, 60, 550, WOOD), (w // 2 - 60, 90, w // 2 + 60, 210, 550, 850, BRASS)]
     if kind in ("study", "dresser"):

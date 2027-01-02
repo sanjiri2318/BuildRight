@@ -2,12 +2,15 @@
 from ..geometry import yard
 from ..geometry.compose import use
 from ..geometry.plot import OPPOSITE
+from ..interior import lift, things
 from ..interior.catalog import STANDING
 from ..interior.rooms import furnish
+from ..interior.space import hits
 from ..schemas import operations as o
-from ..schemas.plan import Feature, OpError, Plan, Room
+from ..schemas.plan import FT, Feature, OpError, Plan, Room
 
 ALIKE = {"behind", "within", "near"}
+MOST = 40
 
 
 def _find(plan: Plan, fid: str) -> Feature:
@@ -30,20 +33,55 @@ def add_feature(plan: Plan, p: o.AddFeature):
     if p.kind == "garden":
         plan.garden = True
         return
-    if p.kind not in (STANDING if p.inside else yard.SIZES):
+    if p.kind not in (STANDING if p.inside else yard.SIZES) and p.kind not in (things.CUSTOM, "lift"):
         raise OpError("I cannot draw that yet.")
+    if p.kind == "lift" and plan.floors < 2:
+        raise OpError("A lift needs an upper floor to go to. Add a floor first.")
+    if p.kind == "lift" and any(f.kind == "lift" for f in plan.features):
+        raise OpError("There is a lift already.")
     if p.roof and (p.inside or p.kind not in yard.ROOF):
         raise OpError("That cannot stand on the terrace.")
     ids = {f.id for f in plan.features} | {r.id for r in plan.rooms}
     if any(x and x not in ids for x in (p.behind, p.within, p.near, p.room, *p.between)):
         raise OpError("I could not find what it should stand beside.")
-    if len(plan.features) >= 20:
-        raise OpError("There are already 20 things in the garden and the house.")
+    if len(plan.features) >= MOST:
+        raise OpError(f"There are already {MOST} things in the garden and the house.")
+    k = 1 if p.unit == "m" else FT
+    size = tuple(round((v or 0) * k, 3) for v in (p.w, p.d, p.h)) if p.w or p.d or p.h else None
+    if size and any(v and v < 0.1 for v in size[:2]):
+        raise OpError("That is too small to draw.")
     n = 1
     while any(f.id == f"{p.kind}_{n}" for f in plan.features):
         n += 1
-    plan.features.append(Feature(id=f"{p.kind}_{n}", kind=p.kind, style=p.style, inside=p.inside, roof=p.roof, side=p.side, behind=p.behind, within=p.within,
-                                 between=p.between, near=p.near, want_room=p.room))
+    plan.features.append(Feature(id=f"{p.kind}_{n}", kind=p.kind, style=p.style, label=p.label.strip(), size=size, inside=p.inside, roof=p.roof or p.kind == "skylight",
+                                 side=p.side, behind=p.behind, within=p.within, between=p.between, near=p.near, want_room=p.room))
+
+
+def change_feature(plan: Plan, p: o.ChangeFeature):
+    f = _find(plan, p.target)
+    if p.w or p.d or p.h or p.scale:
+        if f.kind == "lift":
+            raise OpError("A lift keeps its usual size.")
+        k, old = 1 if p.unit == "m" else FT, f.size or (0, 0, 0)
+        if p.scale and f.w:
+            old = (round(max(f.w, f.h) * p.scale, 2), round(min(f.w, f.h) * p.scale, 2), old[2])
+        new = tuple(round(v * k, 3) if v else q for v, q in zip((p.w, p.d, p.h), old, strict=True))
+        if any(v and v < 0.1 for v in new[:2]):
+            raise OpError("That is too small to draw.")
+        f.size = new
+    ids = {q.id for q in plan.features} | {r.id for r in plan.rooms}
+    if any(i and (i not in ids or i == f.id) for i in (p.near, p.room)):
+        raise OpError("I could not find what it should stand beside.")
+    if p.roof is not None or p.side or p.near or p.room:
+        if p.roof and f.kind not in yard.ROOF or p.room and f.kind not in STANDING and f.kind != things.CUSTOM or not p.room and f.inside and f.kind not in yard.SIZES and f.kind != things.CUSTOM:
+            raise OpError("That cannot stand there.")
+        f.behind = f.within = None
+        f.between = []
+        f.side, f.near, f.want_room = p.side, p.near, p.room
+        f.inside = bool(p.room) or f.inside and not p.side and not p.roof
+        f.roof = f.kind == "skylight" or (p.roof if p.roof is not None else f.roof and not p.room)
+    if p.label:
+        f.label = p.label.strip()
 
 
 def remove_feature(plan: Plan, p: o.RemoveFeature):
@@ -58,7 +96,7 @@ def remove_feature(plan: Plan, p: o.RemoveFeature):
                 setattr(q, k, None)
 
 
-HANDLERS = {f.__name__: f for f in (set_garden, add_feature, remove_feature)}
+HANDLERS = {f.__name__: f for f in (set_garden, add_feature, change_feature, remove_feature)}
 
 
 def settle(plan: Plan) -> None:
@@ -71,8 +109,9 @@ def settle(plan: Plan) -> None:
         f.want_room = f.want_room if f.want_room in ids else None
         f.room = None
     yard.place(plan)
+    lift.place(plan)                          # the furniture makes way for it
     for f in plan.features:
-        if not f.inside:
+        if not f.inside or f.kind == "lift":
             continue
         f.w = f.h = 0
         for r in _homes(plan, f):
@@ -90,6 +129,13 @@ def _homes(plan: Plan, f: Feature) -> list[Room]:
     by = {r.id: r for r in plan.rooms}
     if f.want_room:
         return [by[f.want_room]]
+    if f.kind not in ("statue", "swing", "plant", "fountain") and not f.near and not f.between:
+        t = things.THINGS.get(f.kind)
+        kinds = t.rooms if t else ("hall", "bedroom")
+        if f.kind in ("bathtub", "sauna"):    # the largest bathroom first, and the one of the main bedroom before the others
+            return sorted((r for r in plan.rooms if r.type in kinds), key=lambda r: (kinds.index(r.type), -r.w * r.h))[:6]
+        fit = [r for r in plan.rooms if r.type in kinds and use(r) not in ("servant", "shop", "custom") and r.w * r.h > 3]
+        return sorted(fit, key=lambda r: (kinds.index(r.type), bool(use(r)) and use(r) != "lounge", r.floor, -r.w * r.h))[:6]
     walk = [r for r in plan.rooms if r.type in ("hall", "passage", "dining") and use(r) in ("", "lounge") and r.w * r.h > 3]
     near = [by[i] for i in (f.between or ([f.near] if f.near in by else [])) if i in by]
     if near:
@@ -151,7 +197,11 @@ def unmet(plan: Plan) -> list[tuple[str, str]]:
             out.append(("opposite", r.id))
         if r.wide and r.type == "parking" and min(r.w, r.h) < (3.3 if r.spaces == 1 else 2.5 * r.spaces):
             out.append(("wide", r.id))
+        if use(r) == "courtyard" and plan.floors > 1 and any(hits((q.x, q.y, q.x + q.w, q.y + q.h), (r.x, r.y, r.x + r.w, r.y + r.h)) for q in plan.rooms if q.floor == r.floor + 1):
+            out.append(("covered", r.id))
     for f in plan.features:
         if not f.w:
             out.append(("feature", f.id))
+        elif f.kind == "skylight" and any(r.id == f.near and r.floor < plan.floors - 1 for r in plan.rooms):
+            out.append(("lower", f.near))
     return out

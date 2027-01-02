@@ -1,10 +1,11 @@
 import type { BufferGeometry } from "three";
 import type { Side, View, Yard } from "../api/types";
 import type { Box } from "./buildScene";
-import { GROUND } from "./exterior";
+import { GROUND, type Tread } from "./exterior";
 import { figure, lotusSeat, type Made } from "./figures";
 import { surface } from "./materials";
 import { block, pipe, plate, rod, soft, turned } from "./shapes";
+import { ONTOP, OPEN, thing } from "./things";
 
 // Everything the plan has in the garden, as real shapes in the size and place of the plan. A shape is made round its own middle: x along its long side, +z its front.
 
@@ -127,21 +128,24 @@ function make(f: Yard, w: number, d: number, holds: boolean): Made[] {
     const n = Math.max(3, Math.round(w / 0.36));
     for (let k = 0; k < n; k++) { const x = -w / 2 + ((k + 0.5) * w) / n; for (const m of leaves(0.17, h - 0.45, 11, k)) out.push(at(m.kind, m.shape, x, 0.44, 0.06 * (k % 2 ? 1 : -1))); if (k % 2) for (let j = 0; j < 5; j++) out.push(at(k % 4 === 1 ? RED : YELLOW, soft(0.06, 0.05, 0.06, 1, 1, 8), x + Math.cos(j * 1.3) * 0.11, h - 0.12 - 0.05 * (j % 3), Math.sin(j * 1.3) * 0.13)); }
   } else if (f.kind === "lamp") out.push(at("iron", turned([[0.1, 0], [0.1, 0.05], [0.05, 0.1], [0.028, 0.4], [0.024, h - 0.35], [0.06, h - 0.3], [0.09, h - 0.27]], 16)), at("lamp", soft(0.24, 0.26, 0.24, 1, 1, 18), 0, h - 0.27), at("iron", turned([[0.1, 0], [0.03, 0.05], [0, 0.07]], 16), 0, h - 0.03));
-  else if (f.kind !== "tree") out.push(at(CARVED, block(w, 0.3, d, 0.02, 2)));
+  else if (f.kind !== "tree") out.push(...thing(f.kind, w, d, h));
   return out;
 }
 
 /** The garden of the plan: shapes, solid blocks for the walk, and lamps. */
-export function garden(view: View): { shapes: { kind: Kind; shape: BufferGeometry; floor: number }[]; blocks: Box[]; lamps: [number, number, number][] } {
-  const { plan, drawing } = view, W = plan.plot.width_m, D = plan.plot.depth_m, road = plan.plot.road_sides[0], shapes: ReturnType<typeof garden>["shapes"] = [], blocks: Box[] = [], lamps: [number, number, number][] = [];
+export function garden(view: View): { shapes: { kind: Kind; shape: BufferGeometry; floor: number }[]; blocks: Box[]; treads: Tread[]; lamps: [number, number, number][] } {
+  const { plan, drawing } = view, W = plan.plot.width_m, D = plan.plot.depth_m, road = plan.plot.road_sides[0], shapes: ReturnType<typeof garden>["shapes"] = [], blocks: Box[] = [], treads: Tread[] = [], lamps: [number, number, number][] = [];
   for (const f of drawing.yard) {
+    if (f.kind === "lift") continue;                                                                       // it is in the house
     const [x, y, w, h] = f.rect, long = w >= h, cx = x + w / 2 - W / 2, cz = D / 2 - y - h / 2, face = Math.abs(w - h) < 0.01 ? road : long ? (road === "N" ? "N" : "S") : road === "W" ? "W" : "E", inside = drawing.yard.find((q) => q.id === f.within), storey = f.floor ?? 0, base = storey ? storey * drawing.floor_height : GROUND, low = inside ? base + inside.tall * 0.2 : base, tall = f.tall;
     if (f.kind === "lamp") lamps.push([cx, base + tall - 0.14, cz]);
     for (const m of make(f, Math.max(w, h), Math.min(w, h), drawing.yard.some((q) => q.within === f.id))) shapes.push({ kind: m.kind, shape: m.shape.rotateY(FACE[face]).translate(cx, low, cz), floor: storey });
     const block = (bw: number, bh: number, ox = 0, oz = 0, high = tall) => blocks.push({ at: [cx + ox, base + high / 2, cz + oz], size: [bw, high, bh], kind: "outer", floor: storey });
     if (f.kind === "gazebo") for (const a of [-1, 1]) for (const b of [-1, 1]) block(0.16, 0.16, a * (w / 2 - 0.14), b * (h / 2 - 0.14));
     else if (f.kind === "tree") block(0.3, 0.3);
+    else if (OPEN[f.kind]) for (const [u, v, a, b, high] of OPEN[f.kind](Math.max(w, h), Math.min(w, h))) { const turn = FACE[face], c = Math.round(Math.cos(turn)), s = Math.round(Math.sin(turn)); block(c ? a : b, c ? b : a, u * c + v * s, v * c - u * s, high ?? tall); }
     else if (f.kind !== "pool") block(w, h, 0, 0, f.kind === "pond" ? 0.6 : Math.max(0.6, tall)); else block(w, h, 0, 0, 0.6);
   }
-  return { shapes, blocks, lamps };
+  for (const f of drawing.yard) if (f.kind in ONTOP) { const [x, y, w, h] = f.rect, high = ONTOP[f.kind] ?? f.tall; treads.push({ x0: x - W / 2, x1: x + w - W / 2, z0: D / 2 - y - h, z1: D / 2 - y, high: (f.floor ? f.floor * drawing.floor_height : GROUND) + high }); }
+  return { shapes, blocks, treads, lamps };
 }

@@ -19,9 +19,30 @@ def pieces(plan: Plan) -> list[Deck]:
         x0, y0, x1, y1 = low
         a, b, c, d = max(x0, up[0]), max(y0, up[1]), min(x1, up[2]), min(y1, up[3])
         for p in ((x0, y0, x1, b), (x0, d, x1, y1), (x0, b, a, d), (c, b, x1, d)):
-            if min(p[2] - p[0], p[3] - p[1]) >= 10:
-                out.append(Deck(floor=f, x=p[0] / 1000, y=p[1] / 1000, w=(p[2] - p[0]) / 1000, h=(p[3] - p[1]) / 1000))
+            for q in _round(p, [_wells(r) for r in plan.rooms if r.floor == f - 1 and r.style.get("use") == "courtyard"]):
+                if min(q[2] - q[0], q[3] - q[1]) >= 10:
+                    out.append(Deck(floor=f, x=q[0] / 1000, y=q[1] / 1000, w=(q[2] - q[0]) / 1000, h=(q[3] - q[1]) / 1000))
     return out
+
+
+def _wells(r: Room) -> tuple[int, int, int, int]:
+    """A courtyard is open to the sky: the hole in the roof above it, with the wall round the hole."""
+    e = 115
+    return round(r.x * 1000) - e, round(r.y * 1000) - e, round((r.x + r.w) * 1000) + e, round((r.y + r.h) * 1000) + e
+
+
+def _round(p, holes) -> list:
+    """What is left of a part when holes are taken out of it."""
+    left = [p]
+    for a, b, c, d in holes:
+        new = []
+        for x0, y0, x1, y1 in left:
+            if a >= x1 or c <= x0 or b >= y1 or d <= y0:
+                new.append((x0, y0, x1, y1))
+            else:
+                new += [(x0, y0, x1, max(y0, b)), (x0, min(y1, d), x1, y1), (x0, max(y0, b), max(x0, a), min(y1, d)), (min(x1, c), max(y0, b), x1, min(y1, d))]
+        left = [q for q in new if q[2] > q[0] and q[3] > q[1]]
+    return left
 
 
 def _ways(plan: Plan, k: Deck) -> list[tuple[Room, str, float, float]]:

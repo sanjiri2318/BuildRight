@@ -233,7 +233,7 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
             r.want_h = r.h if r.want_h is not None else None
     _rails(plan)
     best = None
-    ways = list(terrace.places(plan))[:40 if plan.drawn else 12] if steps else [None]
+    ways = _steps_to_try(list(terrace.places(plan)), 40 if plan.drawn else 12) if steps else [None]
     if not ways:
         raise OpError("Not enough space for the terrace stairs outside the house. Try stairs inside the house, or smaller rooms.")
     options = list(_pillar_options(trees))
@@ -267,9 +267,17 @@ def _rebuild(plan: Plan, pinned: str | None, inside: bool, keep: tuple[int, int]
     return problems
 
 
+def _steps_to_try(places: list, most: int) -> list:
+    """The best places, and then a few of every kind along every wall, for a house whose windows are in the way."""
+    by = {}
+    for s in places[most:]:
+        by.setdefault((s.kind, s.wall), []).append(s)
+    return places[:most] + [x for some in by.values() for x in some[::max(1, len(some) // 4)]][:24]
+
+
 def balcony_of(plan: Plan, r: Room, wall: str) -> tuple[Room, float, float] | None:
     """The balcony on the other side of a wall, with the stretch they share."""
-    return next(((q, lo, hi) for q, lo, hi in neighbours(plan, r, wall) if compose.use(q) == "balcony"), None) if plan.scheme else None
+    return next(((q, lo, hi) for q, lo, hi in neighbours(plan, r, wall) if compose.use(q) in ("balcony", "courtyard")), None) if plan.scheme else None
 
 
 def _rails(plan: Plan) -> None:
@@ -488,12 +496,18 @@ def _doors(plan: Plan, frame: Frame, nodes: list[Node], parent, start, floor, ol
         for i, n in enumerate(nodes):
             r = n.room
             sitout = compose.use(r) == "sitout" and not plan.drawn and n.room is not nodes[start].room
-            if not frame.on_road(n.box, OUTER) or not (r.type == "parking" or i == start or sitout):
+            shop = compose.use(r) == "shop"
+            if not frame.on_road(n.box, OUTER) or not (r.type == "parking" or i == start or sitout or shop):
                 continue
             lo = r.x if frame.road in "NS" else r.y
             hi = lo + span(r, frame.road)
             if sitout:                        # people walk in between the handrails, and the front door is behind it
                 add(r, frame.road, 1.4, lo, hi, None, "open")
+            elif shop:                        # a wide opening with a roller shutter
+                for w in (hi - lo - 0.3, 3.0, 2.4, 1.8, 1.5, 1.2):
+                    if w <= 3.6 and fit_opening(plan, r, frame.road, round(w, 3), lo, hi, centre=True) is not None:
+                        add(r, frame.road, round(w, 3), lo, hi, None, "gate", tag="_shop")
+                        break
             elif r.type == "parking":
                 more = [hi - lo - 0.1 * k for k in range(4, int((hi - lo - 2.3) * 10))] if plan.scheme else []
                 for w in (hi - lo - 0.3, *more, 2.3, 2.1):     # pillars at the corners can narrow the gate
@@ -524,8 +538,10 @@ def _opening(r: Room, q: Room) -> str | None:
     """How two rooms of a planned house join when it is not with a door."""
     uses, lobby = {compose.use(r), compose.use(q)}, ("hall", "passage", "dining", "stair")
     own = q.id == r.attached_to or r.id == q.attached_to
-    if "balcony" in uses:
+    if "balcony" in uses or "courtyard" in uses and r.type in lobby and q.type in lobby:
         return "glass"
+    if uses & {"courtyard", "shop"}:
+        return None
     if "dressing" in uses:
         return "open" if own else None
     if uses & {"store", "utility", "sitout"}:
@@ -607,8 +623,10 @@ def _windows(plan: Plan) -> int:
     for r in plan.rooms:
         if r.type not in NEEDS_AIR:
             continue
+        more = {"large": 1.7, "full": 2.4}.get(r.style.get("windows", ""), 1)          # the user wants more than the rules ask for
         need = window_need(r) - sum(w.width * w.height for w in plan.windows if w.room == r.id)
-        height, sill = (0.6, 1.5) if r.type == "bathroom" else (WINDOW_H, SILL)
+        least, need = need * (more - 1), need * more
+        height, sill = (0.6, 1.5) if r.type == "bathroom" else (WINDOW_H, SILL) if r.style.get("windows") != "full" else (WINDOW_H + SILL - 0.3, 0.3)
         walls = sorted((w for w in "NSEW" if is_outer(plan, r, w)), key=lambda w: -span(r, w))
         walls += [w for w in "NSEW" if balcony_of(plan, r, w)]         # Rule 52(16): a window may also open into an open verandah
         n = sum(w.room == r.id for w in plan.windows)
@@ -630,7 +648,7 @@ def _windows(plan: Plan) -> int:
                     need -= width * height
                     break
                 width -= 0.05
-        short += need > 1e-9
+        short += need - least > 1e-9
     return short
 
 

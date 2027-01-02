@@ -6,6 +6,7 @@ from ..geometry.plot import OPPOSITE, mm
 from ..schemas.plan import Plan, Room
 
 Rect = tuple[int, int, int, int]              # x0, y0, x1, y1
+LANDING = 900                                 # free floor in front of a lift
 ENTRY = 600                                   # floor kept free inside every doorway
 
 
@@ -56,9 +57,20 @@ class Space:
         self.ways = [self._way(d) for d in plan.doors if room.id in (d.room, d.to)]
         self.columns = [c for c in ((mm(c.x), mm(c.y), mm(c.x) + mm(c.w), mm(c.y) + mm(c.h)) for c in plan.columns if c.top_floor >= room.floor)
                         if hits(c, self.box)]
+        for f in plan.features:               # the lift goes up through every floor
+            if f.kind == "lift" and f.w and hits(shaft := (mm(f.x), mm(f.y), mm(f.x) + mm(f.w), mm(f.y) + mm(f.h)), self.box) and room.floor < plan.floors:
+                self.columns.append(shaft)
         self.windows = [(w.wall, mm(w.offset), mm(w.offset) + mm(w.width), mm(w.sill), mm(w.sill) + mm(w.height)) for w in plan.windows if w.room == room.id]
         self.entries = [self.rect(v.wall, v.a, 0, v.b - v.a, ENTRY) for v in self.ways]
         self.leaves = [v.leaf for v in self.ways if v.leaf]
+        self.landings: list[Rect] = []
+        for f in plan.features:               # and people stand in front of its door
+            if f.kind == "lift" and f.w and f.wall and room.floor < plan.floors:
+                x, y, w, h = (mm(v) for v in (f.x, f.y, f.w, f.h))
+                front = {"N": (x, y - LANDING, x + w, y), "S": (x, y + h, x + w, y + h + LANDING), "E": (x - LANDING, y, x, y + h), "W": (x + w, y, x + w + LANDING, y + h)}[f.wall]
+                if inside(front, self.box):
+                    self.entries.append(front)
+                    self.landings.append(front)
 
     def _way(self, d) -> Way:
         own = d.room == self.room.id
@@ -203,7 +215,7 @@ class Space:
                         now = wider
                     if now != seen[j]:
                         seen[j], moving = now, True
-        goals = doors[1:] + [[c for z in s.zones for c in mask(z)] for s in spots if s.solid and s.zones]
+        goals = doors[1:] + [mask(r) for r in self.landings] + [[c for z in s.zones for c in mask(z)] for s in spots if s.solid and s.zones]
         if any(not s.solid for s in spots):
             goals += [mask(s.bodies[0]) for s in spots if not s.solid]
         return all(any(seen[j] & m for j, m in g) for g in goals)

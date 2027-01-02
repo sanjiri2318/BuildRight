@@ -277,8 +277,10 @@ def _names(rooms: list[Operation]) -> list[str]:
     return out
 
 
-def has_wishes(rooms: list[Operation]) -> bool:
-    """Whether the house is planned around what the user said about its rooms. A house with many rooms is always planned that way: it is faster."""
+def has_wishes(rooms: list[Operation], more: list[Operation]) -> bool:
+    """Whether the house is planned around what the user said about its rooms, or around a lift. A house with many rooms is always planned that way: it is faster."""
+    if any(op.op == "add_feature" and op.params.get("kind") == "lift" for op in more):
+        return True
     return sum(op.params.get("count", 1) for op in rooms) > 11 or any(WISHES & op.params.keys() or op.params["type"] not in OLD for op in rooms)
 
 
@@ -304,7 +306,7 @@ def plan_house(plan: Plan, ops: list[Operation], more: list[Operation] | None = 
             rooms.append(op)
         except OpError as e:
             failed.append((op, e))
-    if has_wishes(rooms):
+    if has_wishes(rooms, more or []):
         asked = [op.model_copy(deep=True) for op in rooms]
         if out := plan_wishes(plan, [op.model_copy(deep=True) for op in rooms], more or [], one_floor):
             new, used, left = out

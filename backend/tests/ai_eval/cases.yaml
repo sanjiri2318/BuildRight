@@ -7,7 +7,7 @@
 - {text: "add a pooja room", start: home, want: [[add_room, {type: pooja}]]}
 - {text: "I need one more bedroom", start: home, want: [[add_room, {type: bedroom}]]}
 - {text: "Add two bathrooms", start: home, want: [[add_room, {type: bathroom, count: 2}]]}
-- {text: "add an attached bathroom to bedroom 2", start: home, want: [[add_room, {type: bathroom, attached_to: bedroom_2}]]}
+- {text: "add an attached bathroom to bedroom 2", start: home, want: [[change_room, {target: bedroom_2, own_bath: true}]]}
 - {text: "add a pooja room near the kitchen", start: home, want: [[add_room, {type: pooja, near: kitchen_1}]]}
 - {text: "add a 10x12 bedroom", start: home, want: [[add_room, {type: bedroom, w: 10, h: 12}]]}
 - {text: "make the kitchen bigger", start: home, want: [[resize_room, {target: kitchen_1, delta: 1}]]}
